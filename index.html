@@ -463,6 +463,13 @@ h1{letter-spacing:-.02em}h2{letter-spacing:-.01em}
 .qrow{border-radius:12px}
 small,.mu{color:var(--muted)}
 .paper{box-shadow:0 20px 50px rgba(0,0,0,.25)!important;border-radius:4px}
+
+/* pipe/item bar: always reachable – visible scrollbar, wheel scrolls sideways, arrows at the ends */
+.pbar{scrollbar-width:thin!important;scrollbar-color:var(--line2) transparent;padding-bottom:6px!important}
+.pbar::-webkit-scrollbar{display:block!important;height:7px}.pbar::-webkit-scrollbar-thumb{background:var(--line2);border-radius:9px}
+.pbar .lbl{position:sticky;right:0;background:var(--card);z-index:1;white-space:nowrap}
+.pbarr{position:absolute;bottom:22px;z-index:3;width:34px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);box-shadow:var(--sh1);font-size:22px;font-weight:800;display:none;align-items:center;justify-content:center}
+.pbarr.on{display:flex}
 </style>
 </head>
 <body>
@@ -2265,7 +2272,7 @@ function editorHTML(){return `
     <svg id="sv" xmlns="http://www.w3.org/2000/svg"><g id="rooms"></g><g id="wroot"><g id="wpage" pointer-events="none"></g><g id="wctx"></g><g id="wbill"></g><g id="wpipes"></g></g><g id="ov"></g></svg>
     <div class="zoomc"><button class="btn" data-a="zin" aria-label="הגדלה">${ic('plus')}</button><button class="btn" data-a="zout" aria-label="הקטנה">${ic('minus')}</button><button class="btn" data-a="fit" aria-label="התאמה למסך">${ic('fit')}</button></div>
     <div class="floatl" id="floatl"></div>
-    <div class="pbar" id="pbar"></div>
+    <div class="pbar" id="pbar"></div><button class="pbarr" id="pbL" style="left:4px" aria-label="עוד">‹</button><button class="pbarr" id="pbR" style="right:4px" aria-label="חזרה">›</button>
     <div id="cardHost"></div>
   </div>
   <aside class="side" id="side"><div class="tabs" id="tabs"></div><div class="sbody" id="sbody"></div><div class="sfoot" id="sfoot"></div></aside>
@@ -2314,7 +2321,10 @@ function setTool(t){S.tool=t;tmp=null;clickPts=null;if(!STG)return;renderTools()
 /* what is being changed is highlighted on the plan */
 function hlTypeNow(){const o=cardFor&&typeof cardFor==='string'&&byId(cardFor);if(o&&o.t==='pipe'&&o.typeId)return o.typeId;return S.hlType||null}
 let hintT=null;function hint(s){let h=$('#hint');if(!s){h&&h.remove();return}if(!h){h=document.createElement('div');h.id='hint';h.className='hint';STG.appendChild(h)}h.textContent=s;clearTimeout(hintT);hintT=setTimeout(()=>h.remove(),4200)}
-function renderPbar(){const el=$('#pbar');if(!el)return;
+function pbarArrows(){const el=$('#pbar'),L=$('#pbL'),R=$('#pbR');if(!el||!L)return;const max=el.scrollWidth-el.clientWidth;const pos=Math.abs(el.scrollLeft);L.classList.toggle('on',max>4&&pos<max-4);R.classList.toggle('on',max>4&&pos>4);
+  if(!el._b){el._b=1;el.addEventListener('scroll',pbarArrows,{passive:true});el.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){el.scrollLeft-=e.deltaY;e.preventDefault()}},{passive:false});
+    L.onclick=()=>el.scrollBy({left:-el.clientWidth*.7,behavior:'smooth'});R.onclick=()=>el.scrollBy({left:el.clientWidth*.7,behavior:'smooth'});new ResizeObserver(pbarArrows).observe(el)}}
+function renderPbar(){setTimeout(pbarArrows,0);const el=$('#pbar');if(!el)return;
   if(S.tool==='item'||S.tool==='riser'){const its=lib().items.filter(i=>S.tool==='riser'?i.riser:!i.riser);if(S.tool==='riser'&&!its.some(i=>i.id===S.itemId))S.itemId=(its[0]||{}).id;if(S.tool==='item'&&!its.some(i=>i.id===S.itemId))S.itemId=(its[0]||{}).id;
     el.innerHTML=`<span class="lbl" style="padding:0 6px">${S.tool==='riser'?'עלייה מסוג':'אביזר'}</span>`+its.map(i=>`<button class="chip ${S.itemId===i.id?'on':''}" data-pitem="${i.id}">${symIcon(i.sym,i)}${esc(i.name)}</button>`).join('')+`<button class="chip" data-a="newitem" style="border-style:dashed">+ אביזר</button>`;return}
   el.innerHTML=`<span class="lbl" style="padding:0 6px">משרטטים עם</span>`+lib().pipes.map(p=>`<button class="chip ${S.typeId===p.id?'on':''}" data-ptype="${p.id}"><span class="sw" style="background:${p.color}"></span>${esc(p.name)}</button>`).join('')+`<button class="chip" data-a="newtype" style="border-style:dashed">+ סוג</button>`}
@@ -2580,7 +2590,7 @@ function onUp(e){clearTimeout(lpT);
 let spaceDown=false,rPanAt=0;
 document.addEventListener('keydown',e=>{if(!S.drawing||$('#ed').classList.contains('hide')||e.target.closest('input,textarea,select'))return;
   if(e.code==='Space'){e.preventDefault();if(document.activeElement&&document.activeElement.blur&&document.activeElement!==document.body)document.activeElement.blur();if(!spaceDown){spaceDown=true;STG&&STG.classList.add('spacepan')}return}
-  const k=e.key.toLowerCase();
+  const k=(/^Key[A-Z]$/.test(e.code)?e.code.slice(3):e.key).toLowerCase();
   if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?doRedo():doUndo();return}
   if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();doRedo();return}
   if(k==='delete'||k==='backspace'){if(S.sel.size){e.preventDefault();delSel()}return}
@@ -2618,10 +2628,12 @@ function commitStroke(t){
 }
 function finishClickPipe(){const pts=clickPts.filter(Boolean);clickPts=null;if(pts.length<2){renderStage();return}mut(()=>{objs().push({id:uid(),t:'pipe',pts:mergeCollinear(pts),typeId:S.typeId,ok:true})})}
 async function placeAt(w,p){
-  if(S.tool==='item'||S.tool==='riser'){const it=itemT(S.itemId);if(!it){toast('אין אביזר בספרייה');return}const sn=nearestPipePoint(w,18);
+  if(S.tool==='item'||S.tool==='riser'){let splitNew=null;const it=itemT(S.itemId);if(!it){toast('אין אביזר בספרייה');return}const sn=nearestPipePoint(w,18);
     if(S.tool==='riser'&&!sn){toast('לוחצים על צינור או על הקצה שלו');return}
     mut(()=>{const o={id:uid(),t:'item',itemId:it.id,x:sn?sn.p[0]:w[0],y:sn?sn.p[1]:w[1],ok:true};if(it.riser){const rt=riserTypeFor(pipeT(sn?sn.o.typeId:S.typeId));o.typeId=rt?rt.id:(sn?sn.o.typeId:S.typeId)}objs().push(o);
-      if(it.sym==='trap'&&sn){const red=reducerFor(pipeT(sn.o.typeId));if(red){objs().push({id:uid(),t:'item',itemId:red.id,x:o.x,y:o.y,ok:true});toast('נוסף מעבר ל-110 (המחסום על צינור גדול יותר)')}}});return}
+      if(sn&&(it.sym==='tee'||/מעבר/.test(it.name))&&sn.o.t==='pipe'){const b=splitPipe(sn.o,[o.x,o.y]);if(b){splitNew=b.id}}
+      if(it.sym==='trap'&&sn){const red=reducerFor(pipeT(sn.o.typeId));if(red){objs().push({id:uid(),t:'item',itemId:red.id,x:o.x,y:o.y,ok:true});toast('נוסף מעבר ל-110 (המחסום על צינור גדול יותר)')}}});
+    if(splitNew){setTool('select');S.sel=new Set([splitNew]);cardFor=splitNew;renderStage();renderCard();hint('הצינור הופרד במעבר · בוחרים סוג לקטע המסומן (לקטע השני – לוחצים עליו)')}return}
   if(S.tool==='text'){const s=await promptModal('טקסט על השרטוט','',{ph:'כותבים בעברית או באנגלית'});if(s){const id=uid();mut(()=>objs().push({id,t:'text',x:w[0],y:w[1],s,size:3.5}));setTool('select');S.sel=new Set([id]);cardFor=id;renderStage();renderCard()}return}
   if(S.tool==='photo'){const f=await pickFile('image/*');if(!f)return;const key='ph_'+uid();const small=await shrinkImage(f,1800);await DB.blobPut(key,small);
     const n=objs().filter(o=>o.t==='photo').reduce((m,o)=>Math.max(m,o.n||0),0)+1;const cap=await promptModal('כיתוב לתמונה',`תמונה ${n}`);
@@ -2632,6 +2644,9 @@ async function shrinkImage(file,max){try{const bmp=await createImageBitmap(file)
 function dupSel(){if(!S.sel.size)return;const off=24/S.view.k;const ids=[];mut(()=>{for(const id of [...S.sel]){const o=byId(id);if(!o)continue;const c={...clone(o),id:uid()};delete c.billedFrom;if(c.pts)c.pts=c.pts.map(p=>[p[0]+off,p[1]+off]);if(c.a){c.a=[c.a[0]+off,c.a[1]+off];c.b=[c.b[0]+off,c.b[1]+off]}if(c.x!=null){c.x+=off;c.y+=off}objs().push(c);ids.push(c.id)}S.sel=new Set(ids);cardFor=ids.length===1?ids[0]:null});renderCard();toast(ids.length>1?`${ids.length} שוכפלו`:'שוכפל')}
 /* cut tool: a click cuts the pipe right there; a second cut on the same run leaves the piece between the two cuts selected, ready for another type */
 let lastCut=null;
+function splitPipe(o,pt){let best=null;for(let i=1;i<o.pts.length;i++){const q=projSeg(pt,o.pts[i-1],o.pts[i]);const d=D(pt,q);if(!best||d<best.d)best={i,q,d}}
+  const c=[best.q[0],best.q[1]];const A=[...o.pts.slice(0,best.i),c],B=[c,...o.pts.slice(best.i)];const la=polyLen(A),lb=polyLen(B);if(la<.05||lb<.05)return null;const tot=la+lb;
+  const b={...clone(o),id:uid(),pts:B,len:o.len!=null?o.len*lb/tot:null};o.pts=A;if(o.len!=null)o.len=o.len*la/tot;objs().push(b);if(S.drawing.labels)delete S.drawing.labels['p:'+o.id];PAGE_C=null;return b}
 function cutAt(p,w){const h=hitObj(...p);const o=h&&h.id&&byId(h.id);if(!o||o.t!=='pipe'||!objEditable(o)){hint('לוחצים על צינור במקום שרוצים לחתוך');return}
   let best=null;for(let i=1;i<o.pts.length;i++){const q=projSeg(w,o.pts[i-1],o.pts[i]);const d=D(w,q);if(!best||d<best.d)best={i,q,d}}
   const it=objs().find(q=>q.t==='item'&&D([q.x,q.y],best.q)<.6);const c=it?[it.x,it.y]:[best.q[0],best.q[1]];
@@ -2669,7 +2684,7 @@ function renderCard(){const host=$('#cardHost');if(!host)return;
       ${o.len!=null&&Math.abs(o.len-geo)>0.05?`<div style="font-size:12px;color:var(--muted)">אורך לפי השרטוט: ${fu(geo)} ${curU().t} · <button data-a="lenreset" style="border:0;background:none;color:var(--blue);padding:0;font-size:12px">חזרה לשרטוט</button></div>`:''}
       <div class="lbl">שינוי מהיר</div><div class="chips">${lib().pipes.map(p=>`<button class="chip ${p.id===o.typeId?'on':''}" data-ctype="${p.id}"><span class="sw" style="background:${p.color};width:14px"></span>${esc(p.name)}</button>`).join('')}<button class="chip" data-a="newtype" style="border-style:dashed">+</button></div>
       ${t?`<label class="vsl"><span>עובי הקו</span><input type="range" id="cPw" min="1" max="12" step=".2" value="${t.w||2.6}"><b>${(t.w||2.6).toFixed(1)}</b><label class="sw swc" title="צבע הסוג" style="background:${t.color};width:26px;height:26px;border-radius:50%;flex:none"><input type="color" id="cPc" value="${/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#2563EB'}"></label></label>`:''}
-      <div class="row"><button class="btn sm grow" data-a="split">${ic('split')}פיצול</button><button class="btn sm grow" data-a="addriser">+ עלייה</button><button class="btn sm icon danger" data-a="del" aria-label="מחיקה">${ic('trash')}</button><button class="btn sm icon" data-a="dup" aria-label="שכפול" title="שכפול">${ic('copy')}</button></div>`}
+      <div class="row"><button class="btn sm grow" data-a="cuttool">${ic('cut')}חיתוך במקום</button><button class="btn sm grow" data-a="addriser">+ עלייה</button><button class="btn sm icon danger" data-a="del" aria-label="מחיקה">${ic('trash')}</button><button class="btn sm icon" data-a="dup" aria-label="שכפול" title="שכפול">${ic('copy')}</button></div>`}
   else if(o.t==='item'){const it=itemT(o.itemId);
     h=`<div class="row" style="justify-content:space-between"><b style="font-size:16px">${esc(it?it.name:'אביזר')}</b>${o.ok===false?`<button class="pill wk" data-a="okone" style="border:0">טרם נבדק · אישור</button>`:''}</div>
       ${o.src?`<div style="font-size:12px;color:var(--muted)">זוהה מהכיתוב: <b>${esc(o.src)}</b></div>`:''}
@@ -2792,6 +2807,7 @@ async function onEdClick(e){
     case 'selall':S.sel=new Set(objs().filter(objEditable).map(o=>o.id));cardFor=null;renderStage();renderCard();break;
     case 'selonly':{const k=t.dataset.v;S.sel=new Set([...S.sel].filter(id=>{const o=byId(id);return o&&o.t===k}));cardFor=S.sel.size===1?[...S.sel][0]:null;renderStage();renderCard();break}
     case 'selscale':{let k=+t.dataset.v;if(t.dataset.v==='pct'){const v=parseFloat(String(($('#selPct')||{}).value||'').replace(',','.'));if(!(v>0)){toast('כותבים אחוז, למשל 50 להקטנה לחצי או 200 להכפלה');return}k=v/100}scaleSel(k);break}
+    case 'cuttool':S.sel.clear();cardFor=null;renderCard();setTool('cut');hint('לוחצים על הצינור במקום החיתוך · שתי לחיצות מפרידות קטע');break;
     case 'selnone':S.sel.clear();cardFor=null;renderStage();renderCard();break;
     case 'roomdel':{const i=+String(cardFor).slice(5);mut(()=>{S.drawing.ctx.rooms.splice(i,1)});S.selRoom=null;cardFor=null;renderCard();break}
     case 'split':{const o=byId(cardFor);if(!o)return;mut(()=>{const L=polyLen(o.pts)/2;let acc=0;for(let i=1;i<o.pts.length;i++){const s=D(o.pts[i-1],o.pts[i]);if(acc+s>=L){const t=(L-acc)/s;const m=[o.pts[i-1][0]+(o.pts[i][0]-o.pts[i-1][0])*t,o.pts[i-1][1]+(o.pts[i][1]-o.pts[i-1][1])*t];
