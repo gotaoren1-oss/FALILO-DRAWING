@@ -470,6 +470,23 @@ small,.mu{color:var(--muted)}
 .pbar .lbl{position:sticky;right:0;background:var(--card);z-index:1;white-space:nowrap}
 .pbarr{position:absolute;bottom:22px;z-index:3;width:34px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);box-shadow:var(--sh1);font-size:22px;font-weight:800;display:none;align-items:center;justify-content:center}
 .pbarr.on{display:flex}
+/* ===== fits every screen: anything taller/wider than the screen scrolls ===== */
+html,body{height:100%;height:100dvh}
+.mbg{padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
+.mbg>*{max-height:calc(100dvh - 20px);max-width:calc(100vw - 20px);display:flex;flex-direction:column;min-height:0}
+.mbg .mb{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+.mbg .mh,.mbg .mf{flex:none}
+.mbg .mf{flex-wrap:wrap}
+#card,.card{max-height:calc(100% - 20px);overflow-y:auto;overscroll-behavior:contain}
+.vprops>.card,.vprops .vcard2{max-height:55vh;overflow:auto}
+.selbar{max-height:calc(100% - 24px);overflow:auto}
+.tools,.vtools,.shside,.side,.pbar{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.vtools::-webkit-scrollbar,.tools::-webkit-scrollbar{display:block;width:6px;height:6px}.vtools::-webkit-scrollbar-thumb,.tools::-webkit-scrollbar-thumb{background:var(--line2);border-radius:9px}
+.top,.vtop{overflow-x:auto;scrollbar-width:none}
+.top::-webkit-scrollbar,.vtop::-webkit-scrollbar{display:none}
+.side>*:last-child{min-height:0}
+img,svg,canvas{max-width:100%}
+.paper svg,#stage svg,#vstage svg,#vstage canvas,.stage svg,.stage canvas{max-width:none}
 </style>
 </head>
 <body>
@@ -1029,7 +1046,7 @@ const monthTag=(d=new Date())=>`${String(d.getMonth()+1).padStart(2,'0')}/${Stri
 const agoTxt=t=>{const s=(Date.now()-t)/1000;return s<60?'עכשיו':s<3600?`לפני ${Math.round(s/60)} דק'`:s<86400?`לפני ${Math.round(s/3600)} שעות`:`לפני ${Math.round(s/86400)} ימים`};
 const IS_IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const IS_MOB=IS_IOS||/Android|Mobile/i.test(navigator.userAgent);
-const MAX_CANVAS=IS_MOB?12e6:30e6;           // safe canvas area (iOS limit ~16.7MP)
+const MAX_CANVAS=IS_IOS?9e6:IS_MOB?12e6:30e6;           // safe canvas area (iOS limit ~16.7MP)
 const LS={get:(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 /* ---------- geometry (meters) ---------- */
@@ -1386,7 +1403,7 @@ async function openPlanRuntime(plan){
     const c=document.createElement('canvas');c.width=Math.floor(PL.vp.width*k);c.height=Math.floor(PL.vp.height*k);
     const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
     await PL.page.render({canvasContext:ctx,viewport:PL.page.getViewport({scale:k}),annotationMode:pdfjs.AnnotationMode.ENABLE}).promise;
-    PL.over=c;PL.overK=k;
+    try{if(PL.over&&PL.over!==c){PL.over.width=0;PL.over.height=0}}catch(_){}PL.over=c;PL.overK=k;
   }else{
     const bmp=await createImageBitmap(blob);let k=Math.min(1,Math.sqrt(MAX_CANVAS*.5/(bmp.width*bmp.height)));
     const c=document.createElement('canvas');c.width=Math.floor(bmp.width*k);c.height=Math.floor(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
@@ -2278,7 +2295,7 @@ function editorHTML(){return `
   <aside class="side" id="side"><div class="tabs" id="tabs"></div><div class="sbody" id="sbody"></div><div class="sfoot" id="sfoot"></div></aside>
 </div>`}
 
-async function openEditor(project,drawing,opt={}){
+async function openEditor(project,drawing,opt={}){markOpen({k:'d',pid:project.id,did:drawing.id});
   S.project=project;S.drawing=drawing;S.sel.clear();S.undo=[];S.redo=[];cardFor=null;tmp=null;clickPts=null;
   S.typeId=(lib().pipes[0]||{}).id;S.itemId=(lib().items.find(i=>!i.riser)||{}).id;
   $('#home').classList.add('hide');const ed=$('#ed');ed.innerHTML=editorHTML();ed.classList.remove('hide');ed.classList.remove('enter');void ed.offsetWidth;ed.classList.add('enter');
@@ -2552,7 +2569,7 @@ const onItemPt=(o,p)=>{const h=itemHalf(o);if(!h)return D(p,[o.x,o.y])<.08;retur
 function dragAttached(att,dx,dy){for(const a of att||[]){const q=byId(a.pid);if(!q)continue;const np=[a.p0[0]+dx,a.p0[1]+dy];q.pts[a.i]=np;
     if(q.pts.length>2&&a.nb.length){const j=a.i===0?1:a.i-1;const wasH=Math.abs(a.nb[1]-a.p0[1])<1e-6,wasV=Math.abs(a.nb[0]-a.p0[0])<1e-6;if(wasH)q.pts[j]=[q.pts[j][0],np[1]];else if(wasV)q.pts[j]=[np[0],q.pts[j][1]]}if(q.len!=null&&q.auto)q.len=null}}
 function orthoTo(a,w){const dx=w[0]-a[0],dy=w[1]-a[1];const ang=Math.atan2(dy,dx),st=Math.PI/4,sn=Math.round(ang/st)*st;if(Math.abs(ang-sn)<.2){const L=Math.hypot(dx,dy);return [a[0]+Math.cos(sn)*L,a[1]+Math.sin(sn)*L]}return w}
-function onUp(e){clearTimeout(lpT);
+async function onUp(e){clearTimeout(lpT);
   const p=ptOf(e);PTR.delete(e.pointerId);hideLoupe();
   if(gesture){if(gesture.k==='pinch'){if(PTR.size<2)gesture=null;return}const g=gesture;gesture=null;
     if(g.k==='pan'&&!g.moved&&S.tool==='select'){S.sel.clear();cardFor=null;renderCard();renderStage()}if(g.k==='pan'){saveView();if(g.btn===2&&g.moved)rPanAt=Date.now()}return}
@@ -2573,13 +2590,13 @@ function onUp(e){clearTimeout(lpT);
     if(t.sel){for(const o of objs())if(objEditable(o)&&inRect(o,r))S.sel.add(o.id);cardFor=S.sel.size===1?[...S.sel][0]:null;renderStage();renderCard();return}
     if(t.erase){const d=S.drawing;const sa=toScr(t.a),sb=toScr(t.b);
       if(D(sa,sb)<10){ // a tap: delete the one thing under the finger – an object, or a single structure line
-        const h=hitDeep(...sa);if(h&&h.id){mut(()=>{d.objects=objs().filter(o=>o.id!==h.id);S.sel.delete(h.id)});cardFor=null;renderCard();toast('נמחק · ביטול מחזיר');return}
-        if(h&&h.room!=null){mut(()=>{d.ctx.rooms.splice(h.room,1)});SV.dataset.ck='';return}
+        const h=hitDeep(...sa);if(h&&h.id){if(!(await askDel(1,objWhat(byId(h.id)))))return;mut(()=>{d.objects=objs().filter(o=>o.id!==h.id);S.sel.delete(h.id)});cardFor=null;renderCard();toast('נמחק · ביטול מחזיר');return}
+        if(h&&h.room!=null){if(!(await askDel(1,'שם החדר')))return;mut(()=>{d.ctx.rooms.splice(h.room,1)});SV.dataset.ck='';return}
         if(d.ctx){const tol=12/S.view.k;let best=null;for(const key of ['segs','strong']){const a=d.ctx[key]||[];for(let i=0;i<a.length;i+=4){const dd=distSeg(t.a,[a[i],a[i+1]],[a[i+2],a[i+3]]);if(dd<tol&&(!best||dd<best.d))best={key,i,d:dd}}}
           if(best){mut(()=>{d.ctx[best.key].splice(best.i,4)});SV.dataset.ck='';toast('קו המבנה נמחק');return}}
         renderStage();return}
       const inside=(x,y)=>x>=r.x0&&x<=r.x1&&y>=r.y0&&y<=r.y1;const gone=objs().filter(o=>objEditable(o)&&inRect(o,r)).map(o=>o.id);
-      if(gone.length)mut(()=>{d.objects=objs().filter(o=>!gone.includes(o.id));gone.forEach(id=>S.sel.delete(id))});
+      if(gone.length&&await askDel(gone.length,'פריטים'))mut(()=>{d.objects=objs().filter(o=>!gone.includes(o.id));gone.forEach(id=>S.sel.delete(id))});
       if(!d.ctx){if(gone.length)toast(`${gone.length} נמחקו · ביטול מחזיר`);renderStage();return}const _in=(x,y)=>x>=r.x0&&x<=r.x1&&y>=r.y0&&y<=r.y1;const cut=a=>{const o=[];for(let i=0;i<a.length;i+=4)if(!(inside(a[i],a[i+1])&&inside(a[i+2],a[i+3])))o.push(a[i],a[i+1],a[i+2],a[i+3]);return o};
       mut(()=>{d.ctx.segs=cut(d.ctx.segs);if(d.ctx.strong)d.ctx.strong=cut(d.ctx.strong);if(d.ctx.rooms)d.ctx.rooms=d.ctx.rooms.filter(q=>!inside(q.x,q.y))});SV.dataset.ck='';if(gone.length)toast(`${gone.length} נמחקו · ביטול מחזיר`);return}
     if((r.x1-r.x0)*S.view.k>20)regionAuto(r);renderStage();return}
@@ -2660,7 +2677,10 @@ function cutAt(p,w){const h=hitObj(...p);const o=h&&h.id&&byId(h.id);if(!o||o.t!
 function scaleSel(k){const os=[...S.sel].map(byId).filter(o=>o&&objEditable(o));if(!os.length||!(k>0))return;const pts=os.flatMap(o=>o.pts||(o.a?[o.a,o.b]:[[o.x,o.y]]));const b=bboxOf(pts);const c=[(b.x0+b.x1)/2,(b.y0+b.y1)/2];const f=p=>[c[0]+(p[0]-c[0])*k,c[1]+(p[1]-c[1])*k];
   mut(()=>{for(const o of os){if(o.pts){if(o.t==='pipe'&&o.len==null)o.len=pipeLen(o);o.pts=o.pts.map(f)}if(o.a){if(!o.txt)o.txt=fmtM(D(o.a,o.b));o.a=f(o.a);o.b=f(o.b)}if(o.x!=null){const q=f([o.x,o.y]);o.x=q[0];o.y=q[1]}}});
   PAGE_C=null;renderStage();renderCard();toast(`גודל הציור ×${+k.toFixed(2)} · האורכים לא השתנו`)}
-function delSel(){if(!S.sel.size)return;mut(()=>{S.drawing.objects=objs().filter(o=>!S.sel.has(o.id));S.sel.clear();cardFor=null})}
+/* every delete asks first (undo also brings it back) */
+async function askDel(n,what){return confirmModal(n>1?`למחוק ${n} ${what||'פריטים'}?`:`למחוק את ${what||'הפריט'}?`,'אפשר להחזיר עם "אחורה" (Ctrl+Z)','מחיקה',true)}
+function objWhat(o){return !o?'הפריט':o.t==='pipe'?'הצינור':o.t==='item'?'האביזר':o.t==='text'?'הטקסט':o.t==='dim'?'המידה':o.t==='photo'?'התמונה':'הפריט'}
+async function delSel(){if(!S.sel.size)return;const n=S.sel.size;if(!(await askDel(n,n>1?'פריטים':objWhat(byId([...S.sel][0])))))return;mut(()=>{S.drawing.objects=objs().filter(o=>!S.sel.has(o.id));S.sel.clear();cardFor=null})}
 
 /* ---------- object card (next to the selection) ---------- */
 function renderCard(){const host=$('#cardHost');if(!host)return;
@@ -2809,7 +2829,7 @@ async function onEdClick(e){
     case 'selscale':{let k=+t.dataset.v;if(t.dataset.v==='pct'){const v=parseFloat(String(($('#selPct')||{}).value||'').replace(',','.'));if(!(v>0)){toast('כותבים אחוז, למשל 50 להקטנה לחצי או 200 להכפלה');return}k=v/100}scaleSel(k);break}
     case 'cuttool':S.sel.clear();cardFor=null;renderCard();setTool('cut');hint('לוחצים על הצינור במקום החיתוך · שתי לחיצות מפרידות קטע');break;
     case 'selnone':S.sel.clear();cardFor=null;renderStage();renderCard();break;
-    case 'roomdel':{const i=+String(cardFor).slice(5);mut(()=>{S.drawing.ctx.rooms.splice(i,1)});S.selRoom=null;cardFor=null;renderCard();break}
+    case 'roomdel':{if(!(await askDel(1,'שם החדר')))break;const i=+String(cardFor).slice(5);mut(()=>{S.drawing.ctx.rooms.splice(i,1)});S.selRoom=null;cardFor=null;renderCard();break}
     case 'split':{const o=byId(cardFor);if(!o)return;mut(()=>{const L=polyLen(o.pts)/2;let acc=0;for(let i=1;i<o.pts.length;i++){const s=D(o.pts[i-1],o.pts[i]);if(acc+s>=L){const t=(L-acc)/s;const m=[o.pts[i-1][0]+(o.pts[i][0]-o.pts[i-1][0])*t,o.pts[i-1][1]+(o.pts[i][1]-o.pts[i-1][1])*t];
         const a={...clone(o),id:uid(),pts:[...o.pts.slice(0,i),m],len:o.len!=null?o.len/2:null},b={...clone(o),id:uid(),pts:[m,...o.pts.slice(i)],len:o.len!=null?o.len/2:null};S.drawing.objects=objs().filter(x=>x!==o).concat([a,b]);S.sel=new Set([a.id]);cardFor=a.id;break}acc+=s}});break}
     case 'addriser':{const o=byId(cardFor);if(!o)return;const it=lib().items.find(i=>i.riser);if(!it)return;const e=o.pts[o.pts.length-1];const rt=riserTypeFor(pipeT(o.typeId));mut(()=>objs().push({id:uid(),t:'item',itemId:it.id,x:e[0],y:e[1],typeId:rt?rt.id:o.typeId,ok:true}));break}
@@ -2886,29 +2906,6 @@ async function autoChoice(){const d=S.drawing;if(!d.plan){startModal();return}if
     <button class="opt" data-k="marks" ${has?'':'disabled style="opacity:.45"'}><b>מה שסימנתי במרקר</b><span>${has?`נמצאו ${data.marks.length} סימונים`:'אין סימונים בקובץ'}</span></button>
     <button class="opt" data-k="all"><b>לפי שכבות / סוגי קווים</b><span>בלי סימון · בוחרים לכל שכבה מה היא (צנרת, שוחות, מבנה), ואפשר לגזור אזור</span></button></div></div><div class="mf"><button class="btn ghost" data-x>ביטול</button></div>`);
   m.onclick=ev=>{const b=ev.target.closest('[data-k]');if(b&&!b.disabled){closeModal(m);b.dataset.k==='all'?layersModal():autoModal()}if(ev.target.closest('[data-x]'))closeModal(m)}}
-async function drawAllModal(region){const d=S.drawing;if(!d.plan||d.plan.kind!=='pdf'){toast('צריך תוכנית PDF');return}
-  if(!d.plan.N){const ok=await scaleModal(true);if(!ok)return}
-  const pg=progress('מחפש את קווי הצנרת בתוכנית',['']);let res;try{res=await pipeStyles((f,t)=>pg.set(f,t))}catch(err){pg.close();toast(err.message);return}pg.close();
-  const {list,vec}=res;if(!list.length){toast('לא נמצאו קווים בתוכנית');return}
-  // preselect: the best style, every other coloured style with diameters written next to it, and what you chose last time for this client
-  const mem=new Set((S.project.pipeStyleMem||[]));const memHit=list.filter(s=>mem.has(s.color+'|'+(+s.w).toFixed(1)));
-  const top=list[0];const pre=new Set(memHit.length?memHit.map(s=>s.key):[top.key,...list.slice(1).filter(s=>s.hits>=Math.max(3,top.hits*.35)&&colInfo(s.color).sat>.15).map(s=>s.key)]);
-  const row=s=>`<label class="crow" style="cursor:pointer;align-items:center"><input type="checkbox" data-st="${esc(s.key)}" ${pre.has(s.key)?'checked':''} style="width:22px;height:22px;flex:none">${styleThumb(s,vec)}<div class="grow"><div style="font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px"><span style="display:inline-block;width:34px;height:${Math.max(2,Math.min(6,s.w))}px;background:${/^#|^rgb/.test(s.color)?s.color:'#334155'};border-radius:2px"></span>${fmtM(s.lenM,0)} מ' קווים</div>
-    <div style="font-size:13px;color:var(--muted2)">${s.dias.length?`ליד הקווים כתוב: <b dir="ltr">${s.dias.slice(0,5).map(esc).join(', ')}</b>`:'לא נמצא כיתוב קוטר לידם'}</div></div></label>`;
-  const m=modal(`<div class="mh"><div><h2>אילו קווים הם צנרת?</h2><p>סימנתי את הסוג שנראה הכי כמו צנרת (הקו העבה). מסתכלים בתמונות הקטנות ומסמנים את כל סוגי הקווים שהם צנרת – השאר לא ייכנסו.</p></div></div>
-    <div class="mb" style="gap:0">${list.map(row).join('')}
-    <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><span class="pill ${region?'ok':'mu'}">${region?'אזור נבחר':'כל התוכנית'}</span><button class="btn sm" data-reg>${region?'לבחור אזור אחר':'להגביל לאזור…'}</button>${region?'<button class="btn sm" data-noreg>כל התוכנית</button>':''}</div>
-    <div style="font-size:12px;color:var(--muted);margin-top:6px">בחשבון חודשי שבוצע בו רק חלק מהעבודה – עדיף להגביל לאזור, או לסמן במרקר.</div></div>
-    <div class="mf"><button class="btn pri" data-ok>${ic('brain')}לשרטט</button><button class="btn ghost" data-x>ביטול</button></div>`);
-  m.onclick=async ev=>{if(ev.target.closest('[data-x]')){closeModal(m);return}
-    if(ev.target.closest('[data-reg]')){closeModal(m);S.regionFor='all';setTool('region');hint('מסמנים מלבן סביב האזור לשרטוט');return}
-    if(ev.target.closest('[data-noreg]')){closeModal(m);drawAllModal(null);return}
-    if(ev.target.closest('[data-ok]')){const styles=$$('[data-st]',m).filter(c=>c.checked).map(c=>c.dataset.st);if(!styles.length){toast('בוחרים לפחות סוג קו אחד');return}closeModal(m);S.project.pipeStyleMem=list.filter(s=>styles.includes(s.key)).map(s=>s.color+'|'+(+s.w).toFixed(1));
-      const pg2=progress('משרטט את כל הצנרת',['קורא את הקווים','מחבר ומיישר','קורא קטרים ואביזרים','אוסף מבנה קרוב','מסיים']);
-      try{pushUndo();const r=await autoDrawFromMarks({},{region,drawAll:{styles}},(f,s)=>pg2.set(f,s));
-        d.autoDone=true;if(d.ctx&&d.ctx.style==='clean'){d.layers=d.layers||{};d.layers.plan={...(d.layers.plan||{}),hidden:true}}pg2.close();S.sel.clear();ctxSig=pipeSig();changed();renderStage();setTimeout(()=>{renderFloat();fitPage()},60);summaryModal(r)}
-      catch(err){pg2.close();console.error(err.stack||err);toast('השרטוט נכשל: '+err.message)}}}}
-
 function scrollCue(el){if(!el)return;const more=el.scrollWidth>el.clientWidth+4;el.classList.toggle('more',more);el.classList.toggle('atend',!more||Math.abs(el.scrollLeft)+el.clientWidth>=el.scrollWidth-4)}
 document.addEventListener('scroll',ev=>{const el=ev.target;if(el instanceof Element&&el.matches('.tools,.pbar'))scrollCue(el)},true);
 setInterval(()=>{if(S.drawing)document.querySelectorAll('.tools,.pbar').forEach(scrollCue)},900);
@@ -3021,11 +3018,6 @@ function chainSegs(raw,tol){const key=(x,y)=>Math.round(x/tol)+','+Math.round(y/
   for(let e=0;e<edges.length;e++)if(!used[e])out.push(walk(edges[e].a,e));return out}
 function simplifyRun(pts,tolAng=.05){if(pts.length<3)return pts;const o=[pts[0]];for(let i=1;i<pts.length-1;i++){const a=o[o.length-1],b=pts[i],c=pts[i+1];const v1=[b[0]-a[0],b[1]-a[1]],v2=[c[0]-b[0],c[1]-b[1]];const l1=Math.hypot(...v1),l2=Math.hypot(...v2);if(!l1)continue;if(l2&&Math.abs(v1[0]*v2[1]-v1[1]*v2[0])/(l1*l2)<tolAng&&v1[0]*v2[0]+v1[1]*v2[1]>0)continue;o.push(b)}o.push(pts[pts.length-1]);return o}
 /* dashed lines: join runs whose ends line up across a short gap */
-function bridgeRuns(runs,gap){let changed=true,guard=0;while(changed&&guard++<6){changed=false;const G=new Grid(Math.max(gap,1e-6));const ends=[];runs.forEach((r,ri)=>{if(!r)return;for(const at of [0,1]){const p=at?r[r.length-1]:r[0],q=at?r[r.length-2]:r[1];const dir=[p[0]-q[0],p[1]-q[1]];const L=Math.hypot(...dir)||1;ends.push({ri,at,p,dir:[dir[0]/L,dir[1]/L]});G.addBox(p[0]-gap,p[1]-gap,p[0]+gap,p[1]+gap,ends.length-1)}});
-    const done=new Set();for(let i=0;i<ends.length;i++){const A=ends[i];if(done.has(A.ri)||!runs[A.ri])continue;let best=null,bd=gap;for(const j of G.query(A.p[0],A.p[1],A.p[0],A.p[1])){const B=ends[j];if(B.ri===A.ri||done.has(B.ri)||!runs[B.ri])continue;const dd=D(A.p,B.p);if(dd>=bd||dd<1e-9&&false)continue;
-        if(A.dir[0]*B.dir[0]+A.dir[1]*B.dir[1]>-.985)continue;const g=[B.p[0]-A.p[0],B.p[1]-A.p[1]];const gl=Math.hypot(...g);if(gl>1e-9&&(g[0]*A.dir[0]+g[1]*A.dir[1])/gl<.985)continue;bd=dd;best=B}
-      if(best){const ra=runs[A.ri],rb=runs[best.ri];const a2=A.at?ra:ra.slice().reverse(),b2=best.at?rb.slice().reverse():rb;runs[A.ri]=simplifyRun([...a2,...b2]);runs[best.ri]=null;done.add(A.ri);done.add(best.ri);changed=true}}
-    runs=runs.filter(Boolean)}return runs}
 /* drop the second line of a pipe drawn as two parallel lines */
 function dedupeParallel(runs,dist){const segs=[];runs.forEach((r,ri)=>{for(let i=1;i<r.length;i++)segs.push({ri,a:r[i-1],b:r[i]})});const G=new Grid(Math.max(dist*4,1e-6));segs.forEach((s,si)=>G.addBox(Math.min(s.a[0],s.b[0])-dist,Math.min(s.a[1],s.b[1])-dist,Math.max(s.a[0],s.b[0])+dist,Math.max(s.a[1],s.b[1])+dist,si));
   const len=runs.map(polyLen);const drop=new Set();const order=runs.map((_,i)=>i).sort((a,b)=>len[a]-len[b]);
@@ -3284,7 +3276,7 @@ function sheetSVG(d,P,opt={}){const LBONLY=!!opt.labelsOnly;
   g+=`<rect x="${m}" y="${m}" width="${pw-2*m}" height="${ph-2*m}" fill="none" stroke="${ink}" stroke-width=".7"/><rect x="${m+1.6}" y="${m+1.6}" width="${pw-2*m-3.2}" height="${ph-2*m-3.2}" fill="none" stroke="${ink}" stroke-width=".25"/>`;
   const tbx=pw-m-1.6-tb;g+=`<line x1="${tbx}" y1="${m+1.6}" x2="${tbx}" y2="${ph-m-1.6}" stroke="${ink}" stroke-width=".45"/>`;
   if(page===0){
-    const g0=g.length;var gEnd=0;
+    var g0=g.length,gEnd=0;
     const CAID='ca'+(++SHEET_CLIP);g+=`<defs><clipPath id="${CAID}"><rect x="${area.x0-4}" y="${area.y0-4}" width="${area.x1-area.x0+8}" height="${area.y1-area.y0+8}"/></clipPath></defs><g clip-path="url(#${CAID})">`;
     // grids
     const planImg=opt.planImg&&SH.showCtx&&!LBONLY?opt.planImg:null;const SHOWCTX=SH.showCtx&&!LBONLY;
@@ -3728,7 +3720,7 @@ document.addEventListener('dragover',e=>{if(PREF.sys==='view'&&!$('#home').class
 document.addEventListener('drop',e=>{if(PREF.sys!=='view'||$('#home').classList.contains('hide'))return;const f=e.dataTransfer&&e.dataTransfer.files[0];if(f){e.preventDefault();vOpenFile(f)}});
 
 /* ---------- open ---------- */
-async function vOpen(meta,file){
+async function vOpen(meta,file){markOpen({k:'v',id:meta.id});
   Object.assign(VW,{meta,file,kind:meta.kind,pages:[],pi:0,base:{},detail:null,segs:{},cad:null,img:null,office:null,pdf:null,page:null,ocg:null,sel:null,tmp:null,undo:[],redo:[],tool:'pan',hid:new Set()});
   VW.ann=(await DB.kvGet('va:'+meta.id))||{v:1,pages:{},scale:{},view:{},hidden:{}};VW.hid=new Set(VW.ann.hiddenLayers||[]);
   $('#home').classList.add('hide');const el=$('#vw');el.innerHTML=vHTML();el.classList.remove('hide');VW.dpr=Math.min(window.devicePixelRatio||1,IS_MOB?2:2.5);
@@ -3742,9 +3734,9 @@ async function vOpen(meta,file){
     await vGoPage(Math.min(VW.ann.lastPage||0,VW.pages.length-1),true);
   }catch(e){pg.close();console.error(e);toast('לא הצלחתי לפתוח: '+e.message,6000);vClose();return}
   vRenderUI()}
-function vClose(){try{VW.dTask&&VW.dTask.cancel()}catch(e){}pdfClose(VW.pdf);VW.pdf=null;VW.cad=null;VW.img=null;$('#vw').classList.add('hide');$('#vw').innerHTML='';goHome()}
+function vClose(){try{VW.dTask&&VW.dTask.cancel()}catch(e){}vFreeAll(-1);$('#vw').querySelectorAll('canvas').forEach(c=>{c.width=0;c.height=0});pdfClose(VW.pdf);VW.pdf=null;VW.cad=null;VW.img=null;$('#vw').classList.add('hide');$('#vw').innerHTML='';goHome()}
 
-async function vLoadPDF(file,pg){const pdfjs=await getLib('pdf');pg.set(.2,'קורא את הקובץ');const buf=await file.arrayBuffer();VW.bytes=buf.slice(0);
+async function vLoadPDF(file,pg){const pdfjs=await getLib('pdf');pg.set(.2,'קורא את הקובץ');const buf=await file.arrayBuffer();   /* no second copy kept in memory – the file is read again only when building a PDF */
   await PDF_CLOSING;VW.pdf=await pdfjs.getDocument({data:new Uint8Array(buf),isEvalSupported:false,disableFontFace:false}).promise;
   for(let i=1;i<=VW.pdf.numPages;i++){if(i<=3||VW.pdf.numPages<40){const p=await VW.pdf.getPage(i);const v=p.getViewport({scale:1});VW.pages.push({w:v.width,h:v.height})}else VW.pages.push({...VW.pages[0],lazy:true})}
   try{const cfg=await VW.pdf.getOptionalContentConfig();const groups=cfg&&cfg.getGroups&&cfg.getGroups();if(groups&&Object.keys(groups).length){VW.ocg=cfg;for(const id of VW.hid)try{cfg.setVisibility(id,false)}catch(e){}}}catch(e){}}
@@ -3752,21 +3744,24 @@ async function vLoadImg(file){const bmp=await createImageBitmap(file,{imageOrien
 function vThumbOf(draw,w,h){try{if(VW.meta.thumb)return;const k=360/Math.max(w,h);const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);draw(ctx,k);VW.meta.thumb=c.toDataURL('image/jpeg',.72);vPutMeta(VW.meta)}catch(e){}}
 
 /* ---------- page switching, base image (cached), sharp detail ---------- */
-async function vGoPage(i,first){VW.pi=i;VW.ann.lastPage=i;VW.sel=null;VW.tmp=null;VW.detail=null;VW.undo=[];VW.redo=[];
+/* phones: free bitmaps we no longer show (iOS reloads the tab when canvas memory runs out) */
+function vFreeBmp(b){try{if(!b)return;if(b.bmp&&b.bmp.close)b.bmp.close();if(b.bmp&&b.bmp.width!=null&&!b.bmp.close){b.bmp.width=0;b.bmp.height=0}if(b.c){b.c.width=0;b.c.height=0}}catch(_){}}
+function vFreeAll(keep){if(VW.base)for(const k of Object.keys(VW.base)){if(+k===keep)continue;vFreeBmp(VW.base[k]);delete VW.base[k]}if(VW.detail){vFreeBmp(VW.detail);VW.detail=null}}
+async function vGoPage(i,first){if(IS_MOB)vFreeAll(i);VW.pi=i;VW.ann.lastPage=i;VW.sel=null;VW.tmp=null;VW.detail=null;VW.undo=[];VW.redo=[];
   if(VW.kind==='pdf'){VW.page=await VW.pdf.getPage(i+1);VW.vp=VW.page.getViewport({scale:1});VW.pages[i]={w:VW.vp.width,h:VW.vp.height}}
   vFit();const v=VW.ann.view[i];if(v&&v.k)VW.view={...v};vRender();vAnnRender();vRenderUI();
   if(VW.kind==='pdf')vBase(i)}
 async function vBase(i){if(VW.base[i])return;const key='vb:'+VW.meta.id+':'+i+(VW.ocg?':'+[...VW.hid].join(','):'');
   const cached=await DB.blobGet(key).catch(()=>null);if(cached){try{VW.base[i]={bmp:await createImageBitmap(cached),s:cached.s||null};const P=VW.pages[i];VW.base[i].s=VW.base[i].bmp.width/P.w;vRender();vDetailSoon();return}catch(e){}}
-  vBusy(true,'מכין תצוגה…');
-  let slow=false;for(const L0 of [1100,IS_MOB?2400:3000]){const L=slow?Math.min(L0,2000):L0;const t0=performance.now();if(VW.pi!==i||!VW.page)return;const P=VW.pages[i];const s=Math.min(L/Math.max(P.w,P.h),4);const c=document.createElement('canvas');c.width=Math.round(P.w*s);c.height=Math.round(P.h*s);
+  vBusy(true,'מכין תצוגה…');VW.baseBusy=i;
+  try{let slow=false;for(const L0 of [1100,IS_MOB?2400:3000]){const L=slow?Math.min(L0,2000):L0;const t0=performance.now();if(VW.pi!==i||!VW.page)return;const P=VW.pages[i];const s=Math.min(L/Math.max(P.w,P.h),4);const c=document.createElement('canvas');c.width=Math.round(P.w*s);c.height=Math.round(P.h*s);
     const ctx=c.getContext('2d',{alpha:false});ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
     try{const t=VW.page.render({canvasContext:ctx,viewport:VW.page.getViewport({scale:s}),annotationMode:2,...(VW.ocg?{optionalContentConfigPromise:Promise.resolve(VW.ocg)}:{})});await t.promise}catch(e){if(e&&e.name==='RenderingCancelledException')return;throw e}
-    if(performance.now()-t0>700)slow=true;VW.base[i]={bmp:c,s};vRender();vDetailSoon();if(L0===1100)vBusy(true,'משפר חדות…');
+    if(performance.now()-t0>700)slow=true;const old=VW.base[i];VW.base[i]={bmp:c,s};if(old&&old.bmp&&old.bmp!==c){old.bmp.width=0;old.bmp.height=0}vRender();if(L0===1100)vBusy(true,'משפר חדות…');
     if(L>1100){c.toBlob(b=>{if(b)DB.blobPut(key,b).catch(()=>{})},'image/png');if(i===0){const t=document.createElement('canvas');const k=360/Math.max(c.width,c.height);t.width=c.width*k;t.height=c.height*k;t.getContext('2d').drawImage(c,0,0,t.width,t.height);VW.meta.thumb=t.toDataURL('image/jpeg',.7);vPutMeta(VW.meta)}}}
-  vBusy(false)}
+  }finally{if(VW.baseBusy===i)VW.baseBusy=null;vBusy(false)}if(VW.pi===i)vDetailSoon()}
 function vDetailSoon(){clearTimeout(VW.dTimer);VW.dTimer=setTimeout(vDetail,170)}
-async function vDetail(){if(VW.kind!=='pdf'||!VW.page)return;const b=VW.base[VW.pi];const {k,tx,ty}=VW.view;const dpr=VW.dpr;
+async function vDetail(){if(VW.kind!=='pdf'||!VW.page||VW.baseBusy===VW.pi)return;   /* one render at a time: the page image comes first */const b=VW.base[VW.pi];const {k,tx,ty}=VW.view;const dpr=VW.dpr;
   if(b&&k*dpr<=b.s*1.12){VW.detail=null;vRender();return}
   try{VW.dTask&&VW.dTask.cancel()}catch(e){}
   const st=vEl('#vstage');const W=st.clientWidth,H=st.clientHeight;const c=document.createElement('canvas');c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);const ctx=c.getContext('2d',{alpha:false});ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
@@ -4011,7 +4006,7 @@ document.addEventListener('click',async e=>{const vw=vEl('#vw');if(!vw||vw.class
   if(ds.vw){VW.wi=+ds.vw;if(VW.sel)vMut(()=>{const a=vFind(VW.sel);if(a)a.w=vWidth(a.t)});vProps();return}
   if(ds.vpage){vGoPage(+ds.vpage);return}
   if(ds.vlay){const id=ds.vlay;VW.hid.has(id)?VW.hid.delete(id):VW.hid.add(id);VW.ann.hiddenLayers=[...VW.hid];vSaveSoon(true);if(VW.ocg){try{VW.ocg.setVisibility(id,!VW.hid.has(id))}catch(_){}VW.base={};VW.detail=null;vBase(VW.pi)}vRender();vSide();return}
-  if(ds.vmeas){const a=vFind(ds.vmeas);if(a){if(e.target.closest('[data-del]')){vMut(()=>{vAnns().splice(vAnns().indexOf(a),1)});return}const b=bboxOf(a.pts);vZoomTo(b,.35);VW.sel=a.id;vAnnRender();vProps()}return}
+  if(ds.vmeas){const a=vFind(ds.vmeas);if(a){if(e.target.closest('[data-del]')){if(!(await confirmModal('למחוק את הסימון?','אפשר להחזיר עם הכפתור ביטול','מחיקה',true)))return;vMut(()=>{vAnns().splice(vAnns().indexOf(a),1)});return}const b=bboxOf(a.pts);vZoomTo(b,.35);VW.sel=a.id;vAnnRender();vProps()}return}
   if(ds.vsr!=null){const r=VW.found&&VW.found[+ds.vsr];if(r){if(r.pi!==VW.pi)await vGoPage(r.pi);vZoomTo({x0:r.x,y0:r.y-r.h,x1:r.x+r.w,y1:r.y},.9);VW.flash={...r,until:Date.now()+2600};vAnnRender();setTimeout(vAnnRender,2700)}return}
   if(ds.vsheet!=null){const o=VW.office;o.cur=+ds.vsheet;vEl('.vtbl').innerHTML=o.sheets[o.cur].html;$$('[data-vsheet]').forEach(b=>b.classList.toggle('on',+b.dataset.vsheet===o.cur));return}
   if(ds.vtab){VW.tab=ds.vtab;vSide();return}
@@ -4029,7 +4024,7 @@ document.addEventListener('click',async e=>{const vw=vEl('#vw');if(!vw||vw.class
     case 'share':vShareMenu();break;
     case 'done':vFinishMulti();break;
     case 'cancel':VW.tmp=null;vAnnRender();vProps();break;
-    case 'del':if(VW.sel){vMut(()=>{const L=vAnns();const i=L.findIndex(a=>a.id===VW.sel);if(i>=0)L.splice(i,1)});VW.sel=null;vProps()}break;
+    case 'del':if(VW.sel&&await confirmModal('למחוק את הסימון?','אפשר להחזיר עם הכפתור ביטול','מחיקה',true)){vMut(()=>{const L=vAnns();const i=L.findIndex(a=>a.id===VW.sel);if(i>=0)L.splice(i,1)});VW.sel=null;vProps()}break;
     case 'dup':{const a=vFind(VW.sel);if(a){const off=16/VW.view.k;const c={...clone(a),id:uid(),pts:a.pts.map(p=>[p[0]+off,p[1]+off])};vMut(()=>vAnns().push(c));VW.sel=c.id;vProps()}break}
     case 'edtext':{const a=vFind(VW.sel);if(a){const s=await promptModal('טקסט',a.s||'');if(s!=null)vMut(()=>{a.s=s})}break}
     case 'tsz':{const a=vFind(VW.sel);if(a)vMut(()=>{a.fs=Math.max(2,(a.fs||vFs())*(+ds.v>0?1.25:.8))});break}
@@ -4296,7 +4291,7 @@ function vDrawPrims(page,prims,map,sf,font,L){
         if(q.bg)try{page.drawText(s,{x:px,y:py,size,font,color:L.rgb(1,1,1),rotate:L.degrees(ang*180/Math.PI),opacity:.0})}catch(e){}
         try{if(q.bg){const pad=size*.18;page.drawRectangle({x:px-pad*ca+pad*sa,y:py-pad*sa-pad*ca*1.1,width:w+pad*2,height:size*1.25,rotate:L.degrees(ang*180/Math.PI),color:L.rgb(1,1,1),opacity:.82})}page.drawText(s,{x:px,y:py,size,font,color:pdfColor(q.color,L),rotate:L.degrees(ang*180/Math.PI)})}catch(e){console.warn('text',e)}})}}}
 async function vBuildPDF(opt={}){const L=await getLib('pdflib');let doc;const font0=async d=>{try{return await vFont(d)}catch(e){console.warn(e);return null}};
-  if(VW.kind==='pdf'){const src=await L.PDFDocument.load(VW.bytes,{ignoreEncryption:true});const idx=opt.all?src.getPageIndices():[VW.pi];
+  if(VW.kind==='pdf'){const src=await L.PDFDocument.load(await VW.file.arrayBuffer(),{ignoreEncryption:true});const idx=opt.all?src.getPageIndices():[VW.pi];
     if(opt.all)doc=src;else{doc=await L.PDFDocument.create();const [cp]=await doc.copyPages(src,[VW.pi]);doc.addPage(cp)}
     const font=await font0(doc);
     for(let n=0;n<idx.length;n++){const i=idx[n];const anns=VW.ann.pages[i]||[];if(!anns.length)continue;const pg=doc.getPage(opt.all?i:0);const p=await VW.pdf.getPage(i+1);const T=p.getViewport({scale:1}).transform;
@@ -4334,6 +4329,7 @@ async function vShareMenu(){const canShare=!!navigator.share;const multi=VW.kind
     const pp=e.target.closest('[data-vpap]');if(pp){paper=pp.dataset.vpap;$$('[data-vpap]',m).forEach(b=>b.classList.toggle('on',b===pp));return}
     const c=e.target.closest('[data-c]');if(!c)return;closeModal(m);const act=c.dataset.c;
     if(act==='orig'){const f=VW.file;if(canShare)try{await navigator.share({files:[new File([f],VW.meta.name,{type:f.type||'application/octet-stream'})]});return}catch(err){if(err.name==='AbortError')return}download(VW.meta.name,f);return}
+    if(act==='draw'&&(VW.kind==='pdf'||VW.kind==='img'||VW.cad)){vToDrawing(VW.kind==='pdf'||VW.kind==='img'?VW.file:new File([VW.file],VW.meta.name,{type:'application/octet-stream'}));return}   /* the original file + marks go across; no heavy PDF build (it crashed phones) */
     const pg=progress('מכין PDF',['בונה']);let blob;try{await vFlush();blob=await vBuildPDF({all,paper})}catch(err){pg.close();console.error(err);toast('יצירת ה-PDF נכשלה: '+err.message,6000);return}pg.close();const name=vPdfName();
     if(act==='share'){if(canShare){try{await navigator.share({files:[new File([blob],name,{type:'application/pdf'})],title:name});return}catch(err){if(err.name==='AbortError')return}}download(name,blob);return}
     if(act==='save'){download(name,blob);toast('נשמר: '+name);return}
@@ -4344,7 +4340,7 @@ async function vShareMenu(){const canShare=!!navigator.share;const multi=VW.kind
 async function vToDrawing(file){const projects=(await DB.all('projects')).sort((a,b)=>b.updated-a.updated);
   const r=await new Promise(res=>{const m=modal(`<div class="mh"><div><h2>לאיזה לקוח?</h2><p>ייפתח חשבון חדש עם התוכנית הזאת</p></div></div><div class="mb"><div class="opts">${projects.map(p=>`<button class="opt" data-p="${p.id}"><b>${esc(p.name)}</b></button>`).join('')}<button class="opt" data-p="new"><b>${ic('plus')} לקוח חדש</b></button></div></div><div class="mf"><button class="btn" data-x>ביטול</button></div>`,'');
     m.onclick=e=>{if(e.target.closest('[data-x]')){closeModal(m);res(null)}const b=e.target.closest('[data-p]');if(b){closeModal(m);res(b.dataset.p)}}});if(!r)return;
-  await vFlush();let pid=r;if(r==='new'){const P=await projectModal(null);if(!P)return;pid=P.id}homeProject=pid;PREF.sys='draw';savePref();window.__pendingFile=file;if(VW.kind==='pdf'){const mk=vAnns().filter(a=>a.t==='hl'||a.t==='pen'||a.t==='line'||a.t==='poly').map(a=>({k:'ink',color:a.c,pts:a.pts.map(p=>p.slice()),w:a.w,id:a.id}));window.__pendingMarks=mk.length?{page:VW.pi+1,marks:mk}:null}$('#vw').classList.add('hide');$('#vw').innerHTML='';pdfClose(VW.pdf);VW.pdf=null;await goHome();startNewDrawing('pdf')}
+  await vFlush();let pid=r;if(r==='new'){const P=await projectModal(null);if(!P)return;pid=P.id}homeProject=pid;PREF.sys='draw';savePref();window.__pendingFile=file;if(VW.kind==='pdf'){const mk=vAnns().filter(a=>a.t==='hl'||a.t==='pen'||a.t==='line'||a.t==='poly').map(a=>({k:'ink',color:a.c,pts:a.pts.map(p=>p.slice()),w:a.w,id:a.id}));window.__pendingMarks=mk.length?{page:VW.pi+1,marks:mk}:null}vFreeAll(-1);$('#vw').querySelectorAll('canvas').forEach(c=>{c.width=0;c.height=0});$('#vw').classList.add('hide');$('#vw').innerHTML='';pdfClose(VW.pdf);VW.pdf=null;await goHome();startNewDrawing('pdf')}
 
 window.addEventListener('blur',()=>{VW.ptr.clear();VW.pinch=null;VW.gest=null;vLoupe&&vLoupe(null)});document.addEventListener('visibilitychange',()=>{if(document.hidden){VW.ptr.clear();VW.pinch=null;VW.gest=null}});
 
@@ -4386,14 +4382,10 @@ function detectEnv(){const touch=navigator.maxTouchPoints>0||'ontouchstart' in w
 const envManual=()=>LS.get('falilo-env-manual',null);
 function autoEnv(){const m=envManual();applyEnv(m||detectEnv())}
 document.addEventListener('pointerdown',e=>{if(e.pointerType!=='pen'||envManual()||S.env!=='touch')return;LS.set('falilo-pen-seen',true);applyEnv('pen');toast('זוהה עט – העט משרטט, והאצבע רק מזיזה ומגדילה. אפשר לשנות בהגדרות',5000)},true);
-function envModal(){return new Promise(res=>{const guess=S.env||(IS_IOS||navigator.maxTouchPoints>1?(innerWidth<700?'phone':'pen'):'desktop');
-  const m=modal(`<div class="mh"><div><h2>איפה עובדים עכשיו?</h2><p>הממשק יתאים את עצמו</p></div></div><div class="mb"><div class="opts">${ENVS.map(([k,n,s,i])=>`<button class="opt ${k===guess?'on':''}" data-env="${k}"><span style="display:flex;gap:10px;align-items:center">${i}<b>${n}</b></span><span>${s}</span></button>`).join('')}</div></div>`);m.dataset.lock=1;
-  m.onclick=e=>{const b=e.target.closest('[data-env]');if(b){applyEnv(b.dataset.env);closeModal(m);res()}}})}
-
 /* ---------- home ---------- */
 let homeProject=null;
 const HERO_SVG=`<svg class="sky" viewBox="0 0 1000 250" preserveAspectRatio="xMinYMax slice" aria-hidden="true"><rect width="1000" height="250" fill="#132B23"/><g stroke="#163050" stroke-width="1"><path d="M0 40H1000M0 80H1000M0 120H1000M0 160H1000"/><path d="M100 0V190M200 0V190M300 0V190M400 0V190M500 0V190M600 0V190M700 0V190M800 0V190M900 0V190"/></g><rect x="0" y="190" width="1000" height="60" fill="#0E211A"/><path d="M0 190H1000" stroke="#BA9B5F" stroke-width="1.4"/><g fill="none" stroke="#BA9B5F" stroke-width="1.2"><path d="M20 190V110H70V190"/><path d="M28 122H62M28 136H62M28 150H62M28 164H62M28 178H62"/><path d="M80 190V84H128V190"/><path d="M86 94V186M98 94V186M110 94V186M122 94V186"/><path d="M90 84V70h16v14M88 70h20M92 70l-2-8h16l-2 8"/><path d="M140 190V70h10V58h28v12h10V190"/><path d="M146 82H182M146 98H182M146 114H182M146 130H182M146 146H182M146 162H182M146 178H182"/><path d="M200 190V84h8V70h8V56h6V38h4V12h2V38h4v18h6v14h8v14h8V190"/><path d="M212 96V186M224 96V186M236 96V186M248 96V186"/><path d="M276 190V104H330V190"/><path d="M276 118H330M276 134H330M276 150H330M276 166H330M276 182H330"/><path d="M342 190V96H404V190" stroke-dasharray="4 3"/></g><g fill="none" stroke="#E9E0CF" stroke-width="1.3"><path d="M372 190V30M380 190V30"/><path d="M372 180l8-12M372 168l8-12M372 156l8-12M372 144l8-12M372 132l8-12M372 120l8-12M372 108l8-12M372 96l8-12M372 84l8-12M372 72l8-12M372 60l8-12M372 48l8-12"/><path d="M330 30H560M330 38H560"/><path d="M376 30V12M376 12L330 30M376 12L560 30"/><rect x="330" y="38" width="20" height="14"/><path d="M500 38V96M492 96h16l-8 10zM482 106h36v10H482z"/></g><g fill="none" stroke="#BA9B5F" stroke-width="1.2"><path d="M440 190V132M470 190V132M432 132h46v-30c0-8-46-8-46 0zM430 102h50M455 102V90M440 150l30 22M470 150l-30 22"/></g><g fill="none" stroke-linecap="round"><path d="M60 190V214H600" stroke="#E9E0CF" stroke-width="3"/><path d="M150 190V228H640" stroke="#5E775E" stroke-width="2.5"/><path d="M240 190V206H560" stroke="#BA9B5F" stroke-width="2" stroke-dasharray="6 4"/><path d="M455 190V214" stroke="#E9E0CF" stroke-width="3"/></g><g fill="#0E211A" stroke="#E9E0CF" stroke-width="1.2"><rect x="290" y="208" width="14" height="26"/><rect x="520" y="208" width="14" height="26"/></g></svg>`;
-async function goHome(){if(S.drawing&&(S.dirty||SAVE.state==='busy'))try{await flushSave()}catch(e){}S.drawing=null;if(SAVE.state==='busy')SAVE.state='ok';closePlanRuntime();$('#ed').classList.add('hide');$('#ed').innerHTML='';SV=null;$('#sh').classList.add('hide');const h=$('#home');h.classList.remove('hide');h.classList.remove('enter');void h.offsetWidth;h.classList.add('enter');await renderHome()}
+async function goHome(){markOpen(null);if(S.drawing&&(S.dirty||SAVE.state==='busy'))try{await flushSave()}catch(e){}S.drawing=null;if(SAVE.state==='busy')SAVE.state='ok';closePlanRuntime();$('#ed').classList.add('hide');$('#ed').innerHTML='';SV=null;$('#sh').classList.add('hide');const h=$('#home');h.classList.remove('hide');h.classList.remove('enter');void h.offsetWidth;h.classList.add('enter');await renderHome()}
 async function renderHome(){busy(false);
   const projects=(await DB.all('projects')).sort((a,b)=>b.updated-a.updated);const drawings=await DB.all('drawings');
   if(!homeProject||!projects.some(p=>p.id===homeProject))homeProject=projects[0]&&projects[0].id;
@@ -4603,7 +4595,7 @@ function typeModal(t,init={}){return new Promise(res=>{const isNew=!t;const v=t?
     <label class="fl">עובי קו<select class="f" id="tw">${[2,2.6,3,3.4,4].map(w=>`<option ${v.w==w?'selected':''}>${w}</option>`).join('')}</select></label></div></div>
     <div class="mf"><button class="btn pri" data-ok>שמירה</button><button class="btn" data-x>ביטול</button>${!isNew?'<div class="sep"></div><button class="btn danger" data-del>מחיקה</button>':''}</div>`);
   m.onclick=async e=>{if(e.target.closest('[data-x]')){closeModal(m);res(null)}
-    if(e.target.closest('[data-del]')){const used=objs().some(o=>o.typeId===t.id);if(used&&!(await confirmModal('הסוג בשימוש בשרטוט','הצינורות שלו יישארו בלי סוג','מחיקה',true)))return;mut(()=>{S.project.lib.pipes=lib().pipes.filter(p=>p.id!==t.id)});closeModal(m);renderPbar();res(null)}
+    if(e.target.closest('[data-del]')){const used=objs().some(o=>o.typeId===t.id);if(!(await confirmModal(used?'הסוג בשימוש בשרטוט – למחוק?':'למחוק את סוג הצינור?',used?'הצינורות שלו יישארו בלי סוג':'הוא יימחק מהספרייה של הלקוח','מחיקה',true)))return;mut(()=>{S.project.lib.pipes=lib().pipes.filter(p=>p.id!==t.id)});closeModal(m);renderPbar();res(null)}
     if(e.target.closest('[data-ok]')){v.mat=$('#tm',m).value.trim();v.dia=$('#td',m).value.trim();v.name=`${v.mat} ${v.dia}`.trim()||'צינור';v.section=$('#ts',m).value.trim();v.desc=$('#tq',m).value.trim();v.color=$('#tc',m).value;v.w=+$('#tw',m).value;
       mut(()=>{if(isNew)lib().pipes.push(v);else Object.assign(pipeT(v.id),v)});if(isNew)S.typeId=v.id;closeModal(m);renderPbar();res(v)}};m.addEventListener('closed',()=>res(null))})}
 async function addToLibrary(){const k=await new Promise(res=>{const m=modal(`<div class="mh"><div><h2>הוספה לספרייה</h2><p>${esc(S.project.name)}</p></div></div><div class="mb"><div class="lbl">מה מוסיפים?</div><div class="opts">
@@ -4620,9 +4612,9 @@ function itemModal(it,init={}){return new Promise(async res=>{const isNew=!it;
     <label class="fl">עלייה?<select class="f" id="ir"><option value="0">לא</option><option value="1" ${v.riser?'selected':''}>כן – מוסיף אורך לצינור המחובר</option></select></label></div>
     <div class="lbl">סמל</div><div class="row" style="flex-wrap:wrap;gap:8px">${Object.entries(SYMBOLS).map(([k,s])=>`<button class="chip ${v.sym===k?'on':''}" data-sym="${k}">${symIcon(k)}${esc(s.n)}</button>`).join('')}</div></div>
     <div class="mf"><button class="btn pri" data-ok>שמירה</button><button class="btn" data-x>ביטול</button>${!isNew?'<div class="sep"></div><button class="btn danger" data-del>מחיקה</button>':''}</div>`);
-  m.onclick=e=>{const sb=e.target.closest('[data-sym]');if(sb){v.sym=sb.dataset.sym;$$('[data-sym]',m).forEach(b=>b.classList.toggle('on',b===sb));if(!$('#in',m).value)$('#in',m).value=SYMBOLS[v.sym].n}
+  m.onclick=async e=>{const sb=e.target.closest('[data-sym]');if(sb){v.sym=sb.dataset.sym;$$('[data-sym]',m).forEach(b=>b.classList.toggle('on',b===sb));if(!$('#in',m).value)$('#in',m).value=SYMBOLS[v.sym].n}
     if(e.target.closest('[data-x]')){closeModal(m);res(null)}
-    if(e.target.closest('[data-del]')){mut(()=>{S.project.lib.items=lib().items.filter(i=>i.id!==it.id);S.drawing.objects=objs().filter(o=>o.itemId!==it.id)});closeModal(m);renderPbar();res(null)}
+    if(e.target.closest('[data-del]')){if(!(await confirmModal('למחוק את האביזר מהספרייה?',objs().some(o=>o.itemId===it.id)?'הוא בשימוש בשרטוט':'','מחיקה',true)))return;mut(()=>{S.project.lib.items=lib().items.filter(i=>i.id!==it.id);S.drawing.objects=objs().filter(o=>o.itemId!==it.id)});closeModal(m);renderPbar();res(null)}
     if(e.target.closest('[data-ok]')){v.name=$('#in',m).value.trim()||SYMBOLS[v.sym].n;v.section=$('#is',m).value.trim();v.unit=$('#iu',m).value;v.riser=$('#ir',m).value==='1';if(v.riser){v.unit='m';v.len=v.len||1}
       mut(()=>{if(isNew)lib().items.push(v);else Object.assign(itemT(v.id),v)});closeModal(m);renderPbar();res(v)}};m.addEventListener('closed',()=>res(null))})}
 function sectionsModal(){const rows=[...lib().pipes.map(p=>({k:'p',o:p,n:p.name})),...lib().items.filter(i=>i.unit!=='none').map(i=>({k:'i',o:i,n:i.name}))];
@@ -4670,7 +4662,7 @@ function settingsModal(){const m=modal(`<div class="mh"><div><h2>הגדרות</h
   <div class="lbl">Google Drive</div><label class="fl">מזהה חיבור (OAuth Client ID)<input class="f" id="gcid" dir="ltr" value="${esc(PREF.gcid)}" placeholder="xxxx.apps.googleusercontent.com"></label>
   <div style="font-size:13px;color:var(--muted2);line-height:1.6">פעם אחת: יוצרים מזהה ב-Google Cloud Console (Web application) ומוסיפים את כתובת האתר של FALILO. החיבור עובד רק מכתובת https.</div>
   <div class="lbl">גיבוי</div><div class="row" style="flex-wrap:wrap"><button class="btn sm" data-s="backup">${ic('dl')}גיבוי כל הלקוחות</button><button class="btn sm" data-s="restore">${ic('ul')}שחזור מגיבוי</button></div></div>
-  <div class="mf"><button class="btn pri" data-x>סגירה</button></div>`);
+  <div class="mf"><button class="btn" data-errlog>שליחת דיווח תקלה</button><div class="grow"></div><button class="btn pri" data-x>סגירה</button></div>`);m.addEventListener('click',e=>{if(e.target.closest('[data-errlog]'))sendErrLog()});
   m.onclick=async e=>{const en=e.target.closest('[data-env]');if(en){if(en.dataset.env==='auto'){LS.set('falilo-env-manual',null);autoEnv()}else{LS.set('falilo-env-manual',en.dataset.env);applyEnv(en.dataset.env)}$$('[data-env]',m).forEach(b=>b.classList.toggle('on',b===en))}
     const th=e.target.closest('[data-th]');if(th){PREF.theme=th.dataset.th;savePref();document.documentElement.dataset.theme=PREF.theme;$$('[data-th]',m).forEach(b=>b.classList.toggle('on',b===th))}
     const s=e.target.closest('[data-s]');if(s&&s.dataset.s==='backup'){const all=[];for(const p of await DB.all('projects'))all.push(await projectBundle(p.id));download(`FALILO גיבוי ${todayStr()}.json`,new Blob([JSON.stringify({falilo:VERSION,backup:all})],{type:'application/json'}))}
@@ -4732,10 +4724,25 @@ async function boot(){
   autoEnv();
   if(location.protocol.startsWith('http'))vCheckUpdate();
   if(!(await DB.all('projects')).length){const p=await projectModal(null);if(p){homeProject=p.id;renderHome()}}
+  await offerResume();
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 }
 window.addEventListener('DOMContentLoaded',()=>boot().catch(e=>{console.error(e);toast('שגיאה בהפעלה: '+e.message,8000)}));
-window.addEventListener('error',e=>{console.error(e.error||e.message)});
+window.addEventListener('error',e=>{console.error(e.error||e.message);errLog(e.message||String(e.error),e.error&&e.error.stack)});
+window.addEventListener('unhandledrejection',e=>{const r=e.reason;errLog(r&&r.message||String(r),r&&r.stack)});
+/* local error log (last 30) – the user can send it with one tap */
+function errLog(msg,stack){try{const L=LS.get('falilo-errlog')||[];L.push({t:new Date().toISOString(),m:String(msg).slice(0,300),s:String(stack||'').slice(0,600),where:S.drawing?'שרטוט':(typeof VW!=='undefined'&&VW.meta?'קריאה ומדידה':'בית'),ua:navigator.userAgent.slice(0,140)});LS.set('falilo-errlog',L.slice(-30))}catch(_){}}
+async function sendErrLog(){const L=LS.get('falilo-errlog')||[];const txt=`FALILO דיווח תקלות · ${new Date().toLocaleString('he-IL')}\n${navigator.userAgent}\nזיכרון: ${navigator.deviceMemory||'?'}GB\n\n`+(L.length?L.map(e=>`${e.t} [${e.where}] ${e.m}\n${e.s}`).join('\n\n'):'אין תקלות רשומות');
+  if(navigator.share){try{await navigator.share({title:'FALILO – דיווח תקלות',text:txt});return}catch(e){if(e.name==='AbortError')return}}try{await navigator.clipboard.writeText(txt);toast('הדיווח הועתק – מדביקים בצ\'אט')}catch(_){download('falilo-errors.txt',new Blob([txt],{type:'text/plain'}))}}
+/* where the user is working – after an unexpected reload we offer to go straight back */
+function markOpen(o){try{o?LS.set('falilo-open',{...o,t:Date.now()}):localStorage.removeItem('falilo-open')}catch(_){}}
+async function offerResume(){const o=LS.get('falilo-open');if(!o||Date.now()-o.t>7*864e5)return;markOpen(null);
+  const ok=await confirmModal('להמשיך מאיפה שהפסקת?',o.k==='v'?'הקובץ נסגר באמצע העבודה בקריאה ומדידה. כל הסימונים נשמרו.':'השרטוט נסגר באמצע העבודה. כל מה ששרטטת נשמר.','להמשיך');if(!ok)return;
+  try{if(o.k==='v'){const L=await vList();const m=L.find(x=>x.id===o.id);const f=m&&await DB.blobGet('vd:'+m.id);if(m&&f){PREF.sys='view';savePref();await vOpen(m,f)}}
+    else{const p=await DB.get('projects',o.pid),d=await DB.get('drawings',o.did);if(p&&d)await openEditor(p,d)}}catch(e){console.error(e);toast('לא הצלחתי לפתוח מחדש')}}
+/* the phone may kill a hidden tab – save right away when the app goes to the background */
+document.addEventListener('visibilitychange',()=>{if(document.hidden){try{if(S.drawing&&(S.dirty||SAVE.state==='busy'))flushSave()}catch(_){}try{if(typeof VW!=='undefined'&&VW.meta)vFlush()}catch(_){}}});
+window.addEventListener('pagehide',()=>{try{if(S.drawing)flushSave()}catch(_){}try{if(typeof VW!=='undefined'&&VW.meta)vFlush()}catch(_){}});
 
 /* ---------- account chip ---------- */
 function renderAccount(){const el=$('#acct');if(!el)return;const u=PREF.gUser;
