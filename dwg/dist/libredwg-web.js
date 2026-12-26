@@ -3760,6 +3760,8 @@ class LibreDwgConverter {
     const description = libredwg.dwg_dynapi_entity_data(item, "description");
     const basePoint = libredwg.dwg_dynapi_entity_data(item, "base_pt");
     const insertionUnits = libredwg.dwg_dynapi_entity_data(item, "insert_units");
+    let xrefPath = "";
+    try { xrefPath = libredwg.dwg_dynapi_entity_data(item, "xref_pname") || ""; } catch (e) {}
     const explodability = libredwg.dwg_dynapi_entity_data(item, "explodable");
     const scalability = libredwg.dwg_dynapi_entity_data(item, "block_scaling");
     const layout_ptr = libredwg.dwg_dynapi_entity_data(item, "layout");
@@ -3812,6 +3814,7 @@ class LibreDwgConverter {
       }
     }
     return {
+      xrefPath,
       ...commonAttrs,
       flags,
       description,
