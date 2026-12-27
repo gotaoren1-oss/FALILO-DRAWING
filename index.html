@@ -1065,6 +1065,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
+const BUILD='28.12.2026';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1630,7 +1631,7 @@ async function importPlanFile(file,onStep){
     plan={kind:'pdf',blob:key,name:file.name,page,w:vp.width,h:vp.height,N:null};
     /* a PDF made by a drawing program becomes a live plan (every line can be picked and defined) */
     if(PREF.pdfLive!==false){try{const res=await pdfToCad(pg,doc,f=>onStep&&onStep('קורא את הקווים '+Math.round(f*100)+'%'),new Uint8Array(await file.arrayBuffer()));const k=await pdfLiveDecide(res);
-      if(k==='live'){const ck='cad_'+uid();await DB.blobPut(ck,res.c);plan.cad=ck;plan.pdfLive=true;plan.liveN=res.n}else if(k==='scan')plan.scanned=true}catch(e){console.warn('live pdf',e)}}
+      if(k==='live'){const ck='cad_'+uid();await DB.blobPut(ck,res.c);plan.cad=ck;plan.pdfLive=true;plan.liveN=res.n}else if(k==='scan')plan.scanned=true}catch(e){console.warn('live pdf',e);plan.liveErr=String(e&&e.message||e)}}
     pdfClose(doc);
   }else{const bmp=await createImageBitmap(file);plan={kind:'img',blob:key,name:file.name,w:bmp.width,h:bmp.height,mpp:null}}
   return plan;
@@ -4793,7 +4794,7 @@ function pickFile(accept,capture){if(IS_MOB&&accept&&accept!=='image/*')accept='
     i.style.cssText='position:fixed;left:-1000px;top:0;width:1px;height:1px;opacity:0';document.body.appendChild(i);   // iPhone: a detached input can lose the chosen file
     let done=false;const fin=f=>{if(done)return;done=true;if(f)busy(true,'טוען '+(f.name||'קובץ')+'…');res(f);setTimeout(()=>i.remove(),1000)};i.onchange=()=>fin(i.files&&i.files[0]||null);i.addEventListener('cancel',()=>fin(null));i.click()})}
 /* the plan file is chosen right away, inside the tap – phones refuse to open the picker a moment later */
-function planAccept(mode){return mode==='dwg'?(IS_MOB?'':'.dwg,.dxf'):mode==='photo'?'image/*,application/pdf':IS_MOB?'':'application/pdf,.pdf,.dwg,.dxf,image/*'}
+function planAccept(mode){return mode==='dwg'?(IS_MOB?'':'.dwg,.dxf,application/pdf,.pdf'):mode==='photo'?'image/*,application/pdf':IS_MOB?'':'application/pdf,.pdf,.dwg,.dxf,image/*'}
 /* progress: the bar keeps moving inside each stage, with a percentage, the time so far and a note when a stage is long */
 function progress(title,steps){const m=modal(`<div class="mh"><div><h2>${esc(title)}</h2><p id="pgs">${esc(steps[0]||'')}</p></div></div><div class="mb"><div class="prog run"><div id="pgb" style="width:3%"></div></div>
     <div class="row" style="justify-content:space-between;margin-top:8px;font-size:13px;color:var(--muted)"><span id="pgw"></span><b id="pgp" dir="ltr" style="color:var(--ink);font-variant-numeric:tabular-nums">3%</b></div></div>`);m.dataset.lock=1;
@@ -4818,7 +4819,7 @@ const envManual=()=>LS.get('falilo-env-manual',null);
 function autoEnv(){const m=envManual();applyEnv(m||detectEnv())}
 /* asked when the app opens: the screen, tools and buttons fit the device chosen */
 function deviceAsk(){return new Promise(res=>{const cur=envManual()||detectEnv();const opts=[['desktop','מחשב','עכבר ומקלדת · סרגל כלים מלא עם קיצורי מקשים','desk'],['touch','אייפד או טאבלט','מגע באצבע · כפתורים גדולים','tab'],['pen','אייפד עם עט','העט משרטט, האצבע מזיזה ומגדילה','pen'],['phone','טלפון','סרגל תחתון וכל הכלים בלחיצה אחת','phone']];
-  const m=modal(`<div class="mh"><div><h2>על איזה מכשיר עובדים?</h2><p>הממשק מתאים את עצמו – הכלים, הכפתורים והגדלים</p></div></div><div class="mb"><div class="devs">${opts.map(([k,n,d])=>`<button class="dev ${k===cur?'on':''}" data-dev="${k}">${ic(k==='phone'?'phone':k==='desktop'?'monitor':k==='pen'?'pen':'tablet')}<b>${n}</b><span>${d}</span>${k===detectEnv()?'<em>זוהה אוטומטית</em>':''}</button>`).join('')}</div>
+  const m=modal(`<div class="mh"><div><h2>על איזה מכשיר עובדים?</h2><p>הממשק מתאים את עצמו – הכלים, הכפתורים והגדלים · <span style="opacity:.7">גרסה ${BUILD}</span></p></div></div><div class="mb"><div class="devs">${opts.map(([k,n,d])=>`<button class="dev ${k===cur?'on':''}" data-dev="${k}">${ic(k==='phone'?'phone':k==='desktop'?'monitor':k==='pen'?'pen':'tablet')}<b>${n}</b><span>${d}</span>${k===detectEnv()?'<em>זוהה אוטומטית</em>':''}</button>`).join('')}</div>
     <label class="row" style="margin-top:14px;font-size:14px;gap:8px"><input type="checkbox" id="devNo" style="width:20px;height:20px">לזכור, ולא לשאול בכל פתיחה (אפשר לשנות בהגדרות)</label></div>`);
   m.onclick=e=>{const b=e.target.closest('[data-dev]');if(!b)return;LS.set('falilo-env-manual',b.dataset.dev);applyEnv(b.dataset.dev);if($('#devNo',m).checked)LS.set('falilo-env-noask',true);closeModal(m);if(S.drawing)renderTools();res()};m.addEventListener('closed',()=>res())})}
 document.addEventListener('pointerdown',e=>{if(e.pointerType!=='pen'||envManual()||S.env!=='touch')return;LS.set('falilo-pen-seen',true);applyEnv('pen');toast('זוהה עט – העט משרטט, והאצבע רק מזיזה ומגדילה. אפשר לשנות בהגדרות',5000)},true);
@@ -4852,8 +4853,8 @@ async function renderHome(){busy(false);
       <section class="row" style="flex-wrap:wrap;align-items:flex-end;gap:14px"><div class="grow"><div style="font-size:13px;color:var(--muted)">${esc([P.client,P.contact&&'איש קשר: '+P.contact].filter(Boolean).join(' · '))}</div><h2 style="margin:2px 0 0;font-size:28px;font-weight:700">${esc(P.name)}</h2>
         <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px"><span class="lbl">לוגואים בדף ההגשה</span>${[['exec','קבלן מבצע'],['main','קבלן ראשי'],['dev','יזם']].map(([k,n])=>`<button class="chip" data-logo="${k}">${P.logos&&P.logos[k]?`<img src="${P.logos[k]}" style="height:24px;max-width:46px;object-fit:contain">`:`<span style="width:26px;height:24px;border-radius:5px;background:var(--line);font-size:10px;display:flex;align-items:center;justify-content:center">לוגו</span>`}${n}</button>`).join('')}</div></div>
         <button class="btn" data-h="editproject">${ic('pen')}פרטי הלקוח</button><button class="btn show-ph" data-h="clients">${ic('list')}החלפת לקוח</button></section>
-      <section class="cards3 stagger"><button class="start" data-h="newdrawing" data-mode="dwg"><span class="ic" style="background:#E3E9F2">${ic('layers').replace('class="i','style="stroke:#1F3A5F" class="i')}</span><b>תוכנית DWG לשרטוט</b><span>קובץ אוטוקאד חי: כל הקווים, השכבות והטקסטים – לעריכה, לשרטוט ולכתב כמויות.</span></button>
-        <button class="start" data-h="newdrawing" data-mode="pdf"><span class="ic" style="background:#F6E9DA">${ic('file').replace('class="i','style="stroke:#A0522D" class="i')}</span><b>תוכנית PDF מסומנת</b><span>מעלים תוכנית שסימנת במרקר, בוחרים מה כל צבע – והשרטוט והכמויות מוכנים.</span></button>
+      <section class="cards3 stagger"><button class="start" data-h="newdrawing" data-mode="dwg"><span class="ic" style="background:#E3E9F2">${ic('layers').replace('class="i','style="stroke:#1F3A5F" class="i')}</span><b>תוכנית DWG או PDF לעריכה</b><span>קובץ אוטוקאד, או PDF שיצא מתוכנת שרטוט: כל קו ניתן לבחירה, למחיקה ולהגדרה כצינור, אביזר או שכבה.</span></button>
+        <button class="start" data-h="newdrawing" data-mode="pdf"><span class="ic" style="background:#F6E9DA">${ic('file').replace('class="i','style="stroke:#A0522D" class="i')}</span><b>תוכנית PDF מסומנת במרקר</b><span>PDF שסימנת עליו במרקר: בוחרים מה כל צבע והשרטוט מוכן. גם כאן הקווים של ה-PDF ניתנים לעריכה.</span></button>
         <button class="start" data-h="newdrawing" data-mode="photo"><span class="ic" style="background:#E6EDE3">${ic('cam').replace('class="i','style="stroke:#132B23" class="i')}</span><b>צילום</b><span>תוכנית מודפסת, סקיצה ביד, או צנרת באתר – ומשרטטים מעליה.</span></button>
         <button class="start" data-h="newdrawing" data-mode="free"><span class="ic" style="background:var(--bg)">${ic('pen')}</span><b>שרטוט חופשי</b><span>דף ריק במטרים, עם הספרייה והסעיפים של הלקוח.</span></button></section>
       <section class="sect"><div class="row" style="justify-content:space-between"><h2>חשבונות</h2><button class="btn sm" data-h="pxlsx">${ic('xl')}אקסל מצטבר</button></div>
@@ -4957,7 +4958,7 @@ async function uploadPlan(kind){
     if(plan.kind==='pdf'){pg.set(.7,'מחפש קנה מידה וסימונים');const data=await readPlanData();const sc=plan.cad&&!plan.pdfLive?null:detectScale(data);if(sc){plan.N=sc.N;d.scaleSrc=sc.src==='measure'?'לפי המדידות שלך':'לפי התוכנית'}if(plan.cad&&!plan.pdfLive)d.scaleSrc='מקובץ ה-DWG (מדויק)';info={marks:data.marks.length,scale:sc}}
     pg.close();if(old&&old.blob!==plan.blob)DB.blobDel(old.blob).catch(()=>{});
     S.drawing.view=null;fitView({x0:0,y0:0,x1:plan.w*planK(plan),y1:plan.h*planK(plan)});changed();
-    if(plan.kind==='pdf'){if(plan.pdfLive)toast(`תוכנית חיה: ${(plan.liveN||0).toLocaleString()} קווים – לוחצים על קו כדי להגדיר אותו, או בוחרים אזור`);else if(plan.scanned)toast('PDF סרוק (תמונה) – משרטטים מעליו כרגיל');if(!plan.cad||plan.pdfLive)await scaleModal(true,true);
+    if(plan.kind==='pdf'){if(plan.pdfLive)toast(`תוכנית חיה: ${(plan.liveN||0).toLocaleString()} קווים – לוחצים על קו כדי להגדיר אותו, או בוחרים אזור`);else if(plan.scanned)toast('PDF סרוק (תמונה) – אין בו קווים לעריכה. משרטטים מעליו כרגיל');else if(plan.liveErr)toast('לא הצלחתי לפתוח את ה-PDF כתוכנית חיה ('+plan.liveErr.slice(0,60)+') – אפשר לנסות שוב בלשונית שכבות');if(!plan.cad||plan.pdfLive)await scaleModal(true,true);
       if(info.marks){const dd=await readPlanData();if(dd.marks.some(m=>isFalPipe(m.color)||isFalItem(m.color)))autoModal();else autoChoice()}else layersModal()}
     else{const k=await new Promise(res=>{const m=modal(`<div class="mh"><div><h2>מה בתמונה?</h2><p>כדי שהאורכים יהיו במטרים, מכיילים לפי קו אחד שהאורך שלו ידוע</p></div></div><div class="mb"><div class="opts">
         <button class="opt" data-k="sketch"><b>שרטוט יד על דף</b><span>אבנה רק את הצורה. אחר כך לוחצים על כל קו ועיגול ומגדירים סוג, קוטר ואורך</span></button><button class="opt" data-k="marked"><b>תוכנית מסומנת במרקר</b><span>אכייל ואז אזהה את צבעי המרקר</span></button><button class="opt" data-k="trace"><b>צנרת באתר / סקיצה</b><span>אכייל, ואז משרטטים עם העט מעל התמונה</span></button></div></div>`);m.onclick=e=>{const b=e.target.closest('[data-k]');if(b){closeModal(m);res(b.dataset.k)}}});
