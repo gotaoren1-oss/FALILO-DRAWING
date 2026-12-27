@@ -205,6 +205,8 @@ table.t input:focus{border-color:var(--blue);background:var(--card);outline:none
 @media (max-width:900px){.hnav{display:none}.cards3{grid-template-columns:1fr}.steps{display:none}.hero .ht{max-width:none;left:24px;right:24px;top:24px}.hero .ht h1{font-size:21px}.hmain{padding:16px}}
 html[data-env=phone] .tools{position:absolute;bottom:0;right:0;left:0;width:auto;height:66px;flex-direction:row;border:0;border-top:1px solid var(--line);z-index:15;overflow-x:auto;padding:4px 6px;justify-content:flex-start}
 html[data-env=phone] .tool{min-width:58px;min-height:56px}
+html[data-env=phone] #cardHost .card:not(.selbar):not(.cmin){left:8px!important;right:8px!important;width:auto!important;top:auto!important;bottom:74px!important;max-height:58%!important;transform:none!important}
+html[data-env=phone] #cardHost .card.selbar{max-height:45%!important}
 html[data-env=phone] .pbar{bottom:76px}
 html[data-env=phone] .floatl{bottom:150px}
 html[data-env=phone] .top{padding:8px 10px;gap:8px}
@@ -507,6 +509,24 @@ html[data-env=phone] .tools .tool.more{color:var(--navy);font-weight:600}
 .dev.on{border-color:var(--navy);box-shadow:0 0 0 2px var(--navy) inset}
 .boqt td{vertical-align:top}.boqt tr.nosec td:first-child{color:var(--err);font-weight:700}.boqt tfoot td{border-top:2px solid var(--ink)}
 .pill.er{background:#FDE8E8;color:#B42318}
+
+/* tool options: a small panel instead of a long bottom bar */
+.tpanel{position:absolute;right:14px;bottom:14px;z-index:25;width:min(400px,calc(100% - 28px));max-height:min(62vh,560px);display:flex;flex-direction:column;background:var(--card);border-radius:18px;box-shadow:0 18px 44px #132B232E;border:1px solid var(--line);overflow:hidden;animation:pop2 .18s ease both}
+.tpanel.hide,.tchip.hide{display:none!important}
+.tph{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 6px 10px;border-bottom:1px solid var(--line)}
+.tph b{font-size:15px}
+.tpanel .pbar{position:static!important;inset:auto!important;box-shadow:none!important;border-radius:0!important;background:transparent!important;flex-wrap:wrap!important;overflow-x:hidden!important;overflow-y:auto!important;max-width:none!important;align-items:flex-start!important;align-content:flex-start;padding:8px 12px 14px!important;gap:7px!important;-webkit-mask-image:none!important;mask-image:none!important}
+.tpanel .pbar .lbl{flex-basis:100%;white-space:normal!important;line-height:1.5;position:static!important;background:none!important;padding:8px 2px 0!important;font-size:12.5px;color:var(--muted);font-weight:600}
+.tpanel .pbar>span[style*="width:1px"]{display:none!important}
+.tpanel .pbar .chip{min-height:40px;padding:0 12px;font-size:13.5px}
+.tpanel .pbar input.f,.tpanel .pbar select.f{flex:1 1 140px!important;width:auto!important}
+.tpanel .pbar #symQ{flex-basis:100%!important;width:100%!important}
+.tchip{position:absolute;right:14px;bottom:14px;z-index:24;display:flex;align-items:center;gap:8px;min-height:46px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);box-shadow:0 6px 20px #132B231A;font:inherit;color:inherit;max-width:calc(100% - 28px);cursor:pointer}
+.tchip span{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.tchip i{font-style:normal;color:var(--muted)}
+html[data-env=phone] .tpanel{left:8px;right:8px;width:auto;bottom:74px;max-height:56%}
+html[data-env=phone] .tchip{bottom:74px;right:8px}
+.tsearch{width:100%;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -1059,8 +1079,8 @@ const curU=P=>UNITS[((P||S.project||{}).units)||'m']||UNITS.m;
 const fu=(m,d=2,P)=>{const U=curU(P);return fmtM(m*U.f,Math.max(0,d+U.dd))};   /* meters → display units */
 const fromU=(v,P)=>v/curU(P).f;                                              /* display units → meters */
 const qv=(q,unit,P)=>unit==='m'?Math.round(q*curU(P).f*10000)/10000:Math.round(q*100)/100;
-const ut=(unit,P)=>unit==='m'?curU(P).t:"יח'";
-const fmtQ=(q,unit)=>unit==='m'?`${fu(q,1)} ${curU().t}`:`${Math.round(q*100)/100} יח'`;
+const ut=(unit,P)=>unit==='m'?curU(P).t:unit==='m2'?'מ"ר':"יח'";
+const fmtQ=(q,unit)=>unit==='m'?`${fu(q,1)} ${curU().t}`:unit==='m2'?`${Math.round(q*100)/100} מ"ר`:`${Math.round(q*100)/100} יח'`;
 const todayStr=()=>{const d=new Date();return `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.${d.getFullYear()}`};
 const monthTag=(d=new Date())=>`${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getFullYear()).slice(2)}`;
 const agoTxt=t=>{const s=(Date.now()-t)/1000;return s<60?'עכשיו':s<3600?`לפני ${Math.round(s/60)} דק'`:s<86400?`לפני ${Math.round(s/3600)} שעות`:`לפני ${Math.round(s/86400)} ימים`};
@@ -1105,7 +1125,7 @@ const PALETTE=['#2563EB','#16A34A','#7C3AED','#0891B2','#DB2777','#0B1F33','#EA5
 
 /* ---------- icons ---------- */
 const ICP={
- boxsel:'<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="4 3"/><path d="M9 9l6 3-2.5 1-1 2.5z"/>',erase:'<path d="M20 20H8l-5-5 10-10 8 8-6 7"/><path d="M7 11l6 6"/>',lockic:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',unlock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',eyeoff:'<path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6 0 10 6 10 6a17 17 0 0 1-3.2 3.8M6.6 6.6C3.9 8.3 2 12 2 12s4 7 10 7a9 9 0 0 0 4.4-1.1"/>',selall:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12l3 3 5-6"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',rotate:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',mirror:'<path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 6L3 18h6zM15 6l6 12h-6z"/>',monitor:'<rect x="2.5" y="4" width="19" height="12.5" rx="1.5"/><path d="M8.5 20.5h7M12 16.5v4"/>',tablet:'<rect x="4.5" y="2.5" width="15" height="19" rx="2"/><path d="M11 18.5h2"/>',phone:'<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>',
+ boxsel:'<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="4 3"/><path d="M9 9l6 3-2.5 1-1 2.5z"/>',erase:'<path d="M20 20H8l-5-5 10-10 8 8-6 7"/><path d="M7 11l6 6"/>',lockic:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',unlock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',eyeoff:'<path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6 0 10 6 10 6a17 17 0 0 1-3.2 3.8M6.6 6.6C3.9 8.3 2 12 2 12s4 7 10 7a9 9 0 0 0 4.4-1.1"/>',selall:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12l3 3 5-6"/>',dot:'<circle cx="12" cy="12" r="4"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',rotate:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',mirror:'<path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 6L3 18h6zM15 6l6 12h-6z"/>',monitor:'<rect x="2.5" y="4" width="19" height="12.5" rx="1.5"/><path d="M8.5 20.5h7M12 16.5v4"/>',tablet:'<rect x="4.5" y="2.5" width="15" height="19" rx="2"/><path d="M11 18.5h2"/>',phone:'<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>',
  select:'<path d="M5 3l14 8-6 2-2 6z"/>',hand:'<path d="M8 13V5a1.5 1.5 0 0 1 3 0v6M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5a1.5 1.5 0 0 1 3 0v8M17 10a1.5 1.5 0 0 1 3 0v4a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3.4L4 15a1.5 1.5 0 0 1 2.6-1.5L8 15"/>',
  pipe:'<path d="M3 18h7V8h11"/>',item:'<rect x="5" y="5" width="14" height="14" rx="2"/><circle cx="12" cy="12" r="3"/>',riser:'<path d="M12 20V4M8 8l4-4 4 4"/><circle cx="12" cy="20" r="1.5"/>',
  dim:'<path d="M3 12h18M3 8v8M21 8v8M7 10l-4 2 4 2M17 10l4 2-4 2"/>',text:'<path d="M5 6h14M12 6v13M9 19h6"/>',photo:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>',
@@ -1189,7 +1209,7 @@ function quantities(d=S.drawing,L=lib(),opts={}){
         else add('r:'+it.id+':'+(o.typeId||''),{desc:it.name,mat:t?t.mat:'',dia:t?t.dia:'',section:it.section||(t&&t.section)||'',unit:'m',color:'#FF6A13',kind:'riser',ref:it},len)}
       else add('i:'+it.id,{desc:it.baseName||it.name,mat:ITEM_MAT[it.mat||'']||'',dia:itemSizeTxt(it)||it.dia||'',section:it.section,unit:it.unit,color:'#0B1F33',kind:'item',ref:it},it.unit==='m'?(o.len||1):1)}
   }
-  const out=[...rows.values(),...(typeof symRows==='function'?symRows(d):[]),...(typeof wallRows==='function'?wallRows(d):[]),...(typeof chanRows==='function'?chanRows(d):[])];
+  const out=[...rows.values(),...(typeof symRows==='function'?symRows(d):[]),...(typeof wallRows==='function'?wallRows(d):[]),...(typeof chanRows==='function'?chanRows(d):[]),...(typeof areaRows==='function'?areaRows(d):[])];
   for(const r of out){const ov=d.qtyOverride&&d.qtyOverride[r.key];r.calc=r.qty;if(ov!=null&&ov!==''){r.qty=+ov;r.over=true}
     const re=d.rowEdit&&d.rowEdit[r.key];if(re){if(re.desc!=null&&re.desc!==''){r.desc=re.desc;r.edited=true}if(re.section!=null){r.section=re.section;r.edited=true}}}
   if(typeof catApply==='function')catApply(out,L);
@@ -1203,7 +1223,7 @@ const diaTxt=d=>!d?'':/["/×xXMמ]|^Ø/.test(d)?d:'Ø'+d;
 
 /* ---------- layers: every kind of thing on its own layer ---------- */
 const LAYERS_FIXED=[['plan','תוכנית (רקע)'],['ctx:struct','קירות ועמודים'],['ctx:rooms','שמות חדרים'],['ctx:grids','צירים'],['billed','הוגש בחודשים קודמים'],['risers','עליות'],['items','אביזרים ומחסומים'],['dims','מידות'],['geo','קווים, קירות וצורות'],['syms','סמלים'],['text','טקסט'],['photos','תמונות']];
-function layerOf(o){if(o.t==='pipe')return 'p:'+(o.typeId||'none');if(o.t==='item'){const it=S.project&&S.project.lib.items.find(i=>i.id===o.itemId);return it&&it.riser?'risers':'items'}return {dim:'dims',text:'text',photo:'photos',line:'geo',sym:'syms'}[o.t]||'items'}
+function layerOf(o){if(o.ul&&S.drawing&&(S.drawing.ulay||[]).some(l=>l.id===o.ul))return 'u:'+o.ul;if(o.t==='pipe')return 'p:'+(o.typeId||'none');if(o.t==='item'){const it=S.project&&S.project.lib.items.find(i=>i.id===o.itemId);return it&&it.riser?'risers':'items'}return {dim:'dims',text:'text',photo:'photos',line:'geo',sym:'syms'}[o.t]||'items'}
 const layState=k=>(S.drawing&&S.drawing.layers||{})[k]||{};
 const layHidden=k=>!!layState(k).hidden,layLocked=k=>!!layState(k).locked;
 const objShown=o=>!layHidden(layerOf(o));
@@ -1353,17 +1373,23 @@ function download(name,blob){const a=document.createElement('a');a.href=URL.crea
 
 /* ---------- Google account ---------- */
 async function fetchGUser(){const r=await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+GD.token}});if(!r.ok)throw new Error('Google לא החזיר את פרטי החשבון ('+r.status+')');const u=await r.json();PREF.gUser={name:u.name,email:u.email,picture:u.picture};savePref();SAVE.drive=true;renderSaveChip();if(typeof renderAccount==='function')renderAccount()}
-async function googleSignIn(){if(!driveReady()){googleSetupGuide();return false}try{await gdToken(true);await fetchGUser();toast('מחובר ל-Google: '+((PREF.gUser||{}).email||''));if(S.drawing)flushSave();driveSyncIn();return true}catch(e){toast(e.message,5000);return false}}
+async function googleSignIn(){if(!driveReady()){googleSetupGuide();return false}try{await gdToken(true);await fetchGUser();toast('מחובר ל-Google: '+((PREF.gUser||{}).email||''));if(S.drawing)flushSave();driveSyncIn();if(typeof myLibPull==='function')myLibPull();return true}catch(e){toast(e.message,5000);return false}}
 function googleSignOut(){try{if(GD.token&&window.google)google.accounts.oauth2.revoke(GD.token,()=>{})}catch(e){}GD.token=null;GD.exp=0;PREF.gUser=null;savePref();SAVE.drive=false;renderSaveChip();if(typeof renderAccount==='function')renderAccount()}
 async function driveListProjects(){await gdToken(true);const root=await gdFolder('FALILO',null);const r=await gdApi(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent("name contains '.falilo' and trashed=false")}&fields=files(id,name,modifiedTime,parents)&orderBy=modifiedTime desc&pageSize=100`);return r.files||[]}
 async function driveDownload(id){const t=await gdToken(false);const r=await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`,{headers:{Authorization:'Bearer '+t}});if(!r.ok)throw new Error('Drive '+r.status);return r.json()}
 
 /* ---------- Drive sync: blobs out, everything in on a new device ---------- */
-const blobKeys=d=>[...(d.plan&&d.plan.blob?[d.plan.blob]:[]),...(d.objects||[]).filter(o=>o.t==='photo'&&o.blob).map(o=>o.blob)];
+const blobKeys=d=>[...(d.plan&&d.plan.blob?[d.plan.blob]:[]),...(d.plan&&d.plan.cad?[d.plan.cad]:[]),...(d.objects||[]).filter(o=>o.t==='photo'&&o.blob).map(o=>o.blob)];
+/* a DWG / live-PDF model is an object with typed arrays: packed into one file for Drive (JSON head + raw arrays) */
+const TA={Float32Array,Float64Array,Int32Array,Uint32Array,Uint16Array,Int16Array,Uint8Array,Int8Array};
+function cadPack(o){const parts=[];let off=0;const head={};for(const [k,v] of Object.entries(o)){const tn=v&&v.constructor&&v.constructor.name;if(TA[tn]){const b=new Uint8Array(v.buffer,v.byteOffset,v.byteLength).slice();head[k]={__ta:tn,off,len:v.length};parts.push(b);off+=b.byteLength;const pad=(8-off%8)%8;if(pad){parts.push(new Uint8Array(pad));off+=pad}}else head[k]=v}
+  const hj=new TextEncoder().encode(JSON.stringify(head));const hl=new Uint32Array([hj.byteLength]);const pad=(8-(4+hj.byteLength)%8)%8;return new Blob([new Uint8Array(hl.buffer),hj,new Uint8Array(pad),...parts],{type:'application/octet-stream'})}
+async function cadUnpack(blob){const buf=await blob.arrayBuffer();const hl=new Uint32Array(buf.slice(0,4))[0];const head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,hl)));let base=4+hl;base+=(8-base%8)%8;const o={};
+  for(const [k,v] of Object.entries(head)){if(v&&v.__ta){const C=TA[v.__ta];o[k]=new C(buf.slice(base+v.off,base+v.off+v.len*C.BYTES_PER_ELEMENT))}else o[k]=v}return o}
 async function driveBlobsOut(project,drawing){if(project.save&&project.save.drive===false)return;const done=(await DB.kvGet('drvBlobs'))||{};let ch=false;
-  for(const k of blobKeys(drawing)){if(done[k])continue;const b=await DB.blobGet(k);if(!b)continue;if(await driveWrite(project,'blob-'+k,b,false)){done[k]=1;ch=true}}
+  for(const k of blobKeys(drawing)){if(done[k])continue;let b=await DB.blobGet(k);if(!b)continue;if(!(b instanceof Blob))b=cadPack(b);if(await driveWrite(project,'blob-'+k,b,false)){done[k]=1;ch=true}}
   if(ch)await DB.kvSet('drvBlobs',done)}
-async function driveSyncIn(silent){if(!GD.token)return 0;let n=0;
+async function driveSyncIn(silent){if(!GD.token)return 0;let n=0;if(typeof myLibPull==='function')myLibPull();
   try{const q=encodeURIComponent("trashed=false and (name contains '.falilo' or name contains 'blob-')");let files=[],page='';
     do{const r=await gdApi(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name,modifiedTime)&pageSize=200${page?'&pageToken='+page:''}`);files=files.concat(r.files||[]);page=r.nextPageToken}while(page);
     const seen=(await DB.kvGet('drvSeen'))||{};const blobs=new Map(files.filter(f=>f.name.startsWith('blob-')).map(f=>[f.name.slice(5),f.id]));
@@ -1374,7 +1400,7 @@ async function driveSyncIn(silent){if(!GD.token)return 0;let n=0;
       for(const it of items){if(!it.p)continue;const lp=await DB.get('projects',it.p.id);if(!lp||(it.p.updated||0)>(lp.updated||0))await DB.put('projects',{...(lp||{}),...it.p});
         for(const d of it.d){const ld=await DB.get('drawings',d.id);if(!ld||(d.updated||0)>(ld.updated||0)){if(S.drawing&&S.drawing.id===d.id&&S.dirty)continue;await DB.put('drawings',d);n++}blobKeys(d).forEach(k=>need.add(k))}}
       seen[f.id]=f.modifiedTime}
-    for(const k of need){if(await DB.blobGet(k))continue;const id=blobs.get(k);if(!id)continue;const t=await gdToken(false);const r=await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`,{headers:{Authorization:'Bearer '+t}});if(r.ok)await DB.blobPut(k,await r.blob())}
+    for(const k of need){if(await DB.blobGet(k))continue;const id=blobs.get(k);if(!id)continue;const t=await gdToken(false);const r=await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`,{headers:{Authorization:'Bearer '+t}});if(r.ok){const bl=await r.blob();await DB.blobPut(k,k.startsWith('cad_')?await cadUnpack(bl):bl)}}
     await DB.kvSet('drvSeen',seen);
     if(n&&!silent)toast(`סונכרנו ${n} חשבונות מה-Drive`);if(n&&typeof renderHome==='function'&&!S.drawing)renderHome()}
   catch(e){console.warn('sync',e);if(!silent)toast('הסנכרון מה-Drive נכשל: '+e.message,5000)}
@@ -1430,7 +1456,7 @@ async function openPlanRuntime(plan){
     let live=false;if(plan.cad){try{await cadLoad();live=!!CADV.c}catch(e){console.warn('cad',e)}}
     if(!live)await PL.page.render({canvasContext:ctx,viewport:PL.page.getViewport({scale:k}),annotationMode:pdfjs.AnnotationMode.ENABLE}).promise;
     try{if(PL.over&&PL.over!==c){PL.over.width=0;PL.over.height=0}}catch(_){}PL.over=c;PL.overK=k;
-    if(live){cadOverview();cadAutoBlocks()}
+    if(live){cadOverview();cadAutoBlocks();if(plan.pdfLive)readPlanData().catch(()=>{})}
   }else{
     const bmp=await createImageBitmap(blob);let k=Math.min(1,Math.sqrt(MAX_CANVAS*.5/(bmp.width*bmp.height)));
     const c=document.createElement('canvas');c.width=Math.floor(bmp.width*k);c.height=Math.floor(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
@@ -1500,12 +1526,12 @@ async function readPlanData(){
     const pm=(S.drawing&&S.drawing.plan&&S.drawing.plan.marks)||[];const haveFal=[...data.marks,...pm].some(m=>m.color&&FAL.some(([h])=>colorDist(m.color,h)<55));
     /* phones: scanning every line for flattened marker strokes is heavy – skip it when the marks already came as annotations or from the viewer, or when the plan is too heavy */
     const skipScan=IS_MOB&&(haveFal||(PL.fileSize||0)>(navigator.deviceMemory>=6?6e6:3e6));
-    if(!skipScan&&!(S.drawing&&S.drawing.plan&&S.drawing.plan.cad)){const vec=await readVectors();if(vec){const pal=PL.vecPal,C=PL.vecC,W=PL.vecW;const hit=pal.map(c=>{const x=String(c).replace('fill:','');for(const [h,cc] of FAL)if(/^#[0-9a-f]{6}$/i.test(x)&&colorDist(x,h)<55)return cc;return null});
+    if(!skipScan&&!(S.drawing&&S.drawing.plan&&S.drawing.plan.cad&&!S.drawing.plan.pdfLive)){const vec=await readVectors();if(vec){const pal=PL.vecPal,C=PL.vecC,W=PL.vecW;const hit=pal.map(c=>{const x=String(c).replace('fill:','');for(const [h,cc] of FAL)if(/^#[0-9a-f]{6}$/i.test(x)&&colorDist(x,h)<55)return cc;return null});
       if(hit.some(Boolean)){const by={};for(let i=0,j=0;i<vec.length;i+=4,j++){const cc=hit[C[j]];if(!cc)continue;(by[cc]=by[cc]||{raw:[],w:0,n:0});by[cc].raw.push([vec[i],vec[i+1],vec[i+2],vec[i+3]]);by[cc].w+=W[j]||1;by[cc].n++}
         for(const [cc,g] of Object.entries(by)){const w=Math.max(4,g.w/g.n);let k=0;for(const pts of chainSegs(g.raw,Math.max(1,w*.6))){if(polyLen(pts)<6)continue;data.marks.push({k:'ink',color:cc,pts,w,id:'fal'+(k++)+cc})}}}}}}catch(e){console.warn('falilo colours',e)}
   /* marks drawn in FALILO's viewer (marker / pen) travel with the plan */
   for(const m of (S.drawing&&S.drawing.plan&&S.drawing.plan.marks)||[])data.marks.push({...m,pts:m.pts.map(q=>q.slice())});
-  if(PL.cad||(S.drawing&&S.drawing.plan&&S.drawing.plan.cad)){const c=PL.cad||await DB.blobGet(S.drawing.plan.cad);if(c){for(const t of c.texts||[])data.texts.push({s:t.s,x:t.x,y:t.y,w:t.h*t.s.length*.6,h:t.h,a:t.rot||0,src:'txt',lay:t.lay});PL.data=data;return data}}
+  if(PL.cad||(S.drawing&&S.drawing.plan&&S.drawing.plan.cad)){const c=PL.cad||await DB.blobGet(S.drawing.plan.cad);if(c){for(const t of (c.texts||[]).concat(c.ptexts||[]))data.texts.push({s:t.s,x:t.x,y:t.y,w:t.h*t.s.length*.6,h:t.h,a:t.rot||0,src:'txt',lay:t.lay});PL.data=data;if(c.pdfLive&&data.marks.length&&CADV.c)setTimeout(()=>{try{cadOverview();renderStage()}catch(e){}},0);return data}}
   try{const tc=await PL.page.getTextContent();const T=vp.transform;
     for(const it of tc.items){const s=String(it.str||'').trim();if(!s)continue;const m=it.transform;
       const fs=Math.hypot(m[2],m[3])||Math.hypot(m[0],m[1]);const ang=Math.atan2(m[1],m[0]);
@@ -1518,14 +1544,11 @@ async function readPlanData(){
 
 /* vector line work of the plan (for nearby structure), in viewport pt */
 const isFalCol=c=>{const x=String(c||'').replace('fill:','');return /^#[0-9a-f]{6}$/i.test(x)&&(colorDist(x,'#ff2ec4')<55||colorDist(x,'#7a2eff')<55)};
-async function readVectors(onProg){
-  if(PL.vec)return PL.vec;
-  /* a DWG/DXF plan: lines come straight from the drawing, with their real layers */
-  const pl=S.drawing&&S.drawing.plan;if(pl&&pl.cad){const c=await DB.blobGet(pl.cad);if(c){PL.vec=c.segs;PL.vecW=new Float32Array(c.segs.length/4).fill(.6);PL.vecC=c.cix;PL.vecPal=c.pal;PL.vecL=c.lix;PL.vecLay=c.names;PL.cad=c;return PL.vec}}
-  if(!PL.page)return null;
+/* every line of a PDF page (used for reading marks and for the live PDF) */
+async function pdfVecScan(page,vp,doc,onProg,opt={}){
   const pdfjs=await getLib('pdf');const O=pdfjs.OPS;
-  let ol=await PL.page.getOperatorList({annotationMode:pdfjs.AnnotationMode.DISABLE});
-  const fn=ol.fnArray,ar=ol.argsArray;ol=null;const VT=PL.vp.transform;
+  let ol=await page.getOperatorList({annotationMode:pdfjs.AnnotationMode.DISABLE});
+  const fn=ol.fnArray,ar=ol.argsArray;ol=null;const VT=vp.transform;
   const mul=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];
   let ctm=VT.slice();const stack=[];let color='#000000',fcolor='#000000';const cstack=[],fstack=[];let lw=1;const wstack=[];const pal=[],palIx=new Map();const cIx=c=>{let i=palIx.get(c);if(i==null){i=pal.length;pal.push(c);palIx.set(c,i)}return i};
   let wid=new Float32Array(1<<18),cid=new Uint16Array(1<<18),lid=new Uint16Array(1<<18);const lays=['ללא שכבה'],layIx=new Map();let curL=0;const lst=[];
@@ -1533,6 +1556,7 @@ async function readVectors(onProg){
   const push=(x1,y1,x2,y2,w,c)=>{if(n+4>segs.length){const s2=new Float32Array(segs.length*2);s2.set(segs);segs=s2}const j=n>>2;if(j>=wid.length){const w2=new Float32Array(wid.length*2);w2.set(wid);wid=w2;const c2=new Uint16Array(cid.length*2);c2.set(cid);cid=c2;const l2=new Uint16Array(lid.length*2);l2.set(lid);lid=l2}wid[j]=w;cid[j]=c;lid[j]=curL;segs[n++]=x1;segs[n++]=y1;segs[n++]=x2;segs[n++]=y2};
   const tp=(x,y)=>[ctm[0]*x+ctm[2]*y+ctm[4],ctm[1]*x+ctm[3]*y+ctm[5]];
   const isWhite=c=>{const v=hex2rgb(c);return v[0]>235&&v[1]>235&&v[2]>235};
+  const fills=[];let imgA=0;const pageA=Math.abs(vp.width*vp.height)||1;
   let inAnn=0;let cx=0,cy=0,sx=0,sy=0,hasPt=false;
   for(let i=0;i<fn.length;i++){const f=fn[i],a=ar[i];
     if(f===O.beginAnnotation){inAnn++;continue}if(f===O.endAnnotation){inAnn--;continue}if(inAnn)continue;
@@ -1553,20 +1577,31 @@ async function readVectors(onProg){
         for(const op of ops){
           if(op===O.moveTo){[cx,cy]=tp(cs[k],cs[k+1]);sx=cx;sy=cy;hasPt=true;k+=2}
           else if(op===O.lineTo){const [x,y]=tp(cs[k],cs[k+1]);if(hasPt)pend.push(cx,cy,x,y);cx=x;cy=y;hasPt=true;k+=2}
-          else if(op===O.curveTo){const [x,y]=tp(cs[k+4],cs[k+5]);const [mx,my]=tp((cs[k]+cs[k+2])/2,(cs[k+1]+cs[k+3])/2);if(hasPt)pend.push(cx,cy,mx,my,mx,my,x,y);cx=x;cy=y;hasPt=true;k+=6}
+          else if(op===O.curveTo){const [x,y]=tp(cs[k+4],cs[k+5]);if(opt.fills&&hasPt){/* live plan: real curves (circles stay round) */const [x1,y1]=tp(cs[k],cs[k+1]),[x2,y2]=tp(cs[k+2],cs[k+3]);const L=Math.hypot(x1-cx,y1-cy)+Math.hypot(x2-x1,y2-y1)+Math.hypot(x-x2,y-y2);const m=Math.max(2,Math.min(16,Math.ceil(L/3)));let px=cx,py=cy;for(let q=1;q<=m;q++){const t=q/m,u=1-t;const qx=u*u*u*cx+3*u*u*t*x1+3*u*t*t*x2+t*t*t*x,qy=u*u*u*cy+3*u*u*t*y1+3*u*t*t*y2+t*t*t*y;pend.push(px,py,qx,qy);px=qx;py=qy}}
+            else{const [mx,my]=tp((cs[k]+cs[k+2])/2,(cs[k+1]+cs[k+3])/2);if(hasPt)pend.push(cx,cy,mx,my,mx,my,x,y)}cx=x;cy=y;hasPt=true;k+=6}
           else if(op===O.curveTo2||op===O.curveTo3){const [x,y]=tp(cs[k+2],cs[k+3]);if(hasPt)pend.push(cx,cy,x,y);cx=x;cy=y;hasPt=true;k+=4}
           else if(op===O.closePath){if(hasPt)pend.push(cx,cy,sx,sy);cx=sx;cy=sy}
           else if(op===O.rectangle){const x=cs[k],y=cs[k+1],w=cs[k+2],h=cs[k+3];const p=[tp(x,y),tp(x+w,y),tp(x+w,y+h),tp(x,y+h)];for(let j=0;j<4;j++){const q=p[j],r=p[(j+1)%4];pend.push(q[0],q[1],r[0],r[1])}cx=p[0][0];cy=p[0][1];sx=cx;sy=cy;hasPt=true;k+=4}
         }break}
       case O.stroke:case O.closeStroke:case O.fillStroke:case O.eoFillStroke:case O.closeFillStroke:case O.closeEOFillStroke:case O.fill:case O.eoFill:
-        if(!isWhite(f===O.fill||f===O.eoFill?fcolor:color)){const ww=+(lw*Math.hypot(ctm[0],ctm[1])).toFixed(2),ci=cIx(f===O.fill||f===O.eoFill?'fill:'+fcolor:color);for(let j=0;j<pend.length;j+=4)push(pend[j],pend[j+1],pend[j+2],pend[j+3],ww,ci)}pend.length=0;hasPt=false;break;
+        {const isF=f===O.fill||f===O.eoFill;const isFS=isF||f===O.fillStroke||f===O.eoFillStroke||f===O.closeFillStroke||f===O.closeEOFillStroke;
+        /* filled areas (solid walls, hatches, outlined letters) also kept as areas for the live plan */
+        if(opt.fills&&isFS&&pend.length&&!isWhite(fcolor)&&fills.length<300000){const loops=[];let L=null,px=NaN,py=NaN;for(let j=0;j<pend.length;j+=4){if(!L||Math.abs(pend[j]-px)>1e-3||Math.abs(pend[j+1]-py)>1e-3){L=[[pend[j],pend[j+1]]];loops.push(L)}L.push([pend[j+2],pend[j+3]]);px=pend[j+2];py=pend[j+3]}fills.push({loops:loops.filter(l=>l.length>2),col:fcolor,L:curL,eo:f===O.eoFill||f===O.eoFillStroke||f===O.closeEOFillStroke})}
+        if(!isWhite(isF?fcolor:color)){const ww=isF?0:+(lw*Math.hypot(ctm[0],ctm[1])).toFixed(2),ci=cIx(isF?'fill:'+fcolor:color);for(let j=0;j<pend.length;j+=4)push(pend[j],pend[j+1],pend[j+2],pend[j+3],ww,ci)}pend.length=0;hasPt=false;break}
       case O.endPath:pend.length=0;hasPt=false;break;
+      case O.paintImageXObject:case O.paintInlineImageXObject:case O.paintImageMaskXObject:case O.paintImageXObjectRepeat:imgA+=Math.abs(ctm[0]*ctm[3]-ctm[1]*ctm[2]);break;
     }
     if(onProg&&!(i%40000)){onProg(i/fn.length);await sleep(0)}
   }
-  PL.vec=segs.subarray(0,n);PL.vecW=wid.subarray(0,n>>2);PL.vecC=cid.subarray(0,n>>2);PL.vecPal=pal;PL.vecL=lid.subarray(0,n>>2);
-  /* layer ids → their names */
-  if(lays.length>1){try{const cfg=await PL.doc.getOptionalContentConfig();PL.vecLay=lays.map((id,i)=>{if(!i)return id;try{const g=cfg.getGroup(id);return (g&&g.name)||id}catch(e){return id}})}catch(e){PL.vecLay=lays}}else PL.vecLay=null;
+  let names=null;if(lays.length>1){try{const cfg=await doc.getOptionalContentConfig();names=lays.map((id,i)=>{if(!i)return id;try{const g=cfg.getGroup(id);return (g&&g.name)||id}catch(e){return id}})}catch(e){names=lays}}
+  return {segs:segs.subarray(0,n),wid:wid.subarray(0,n>>2),cid:cid.subarray(0,n>>2),lid:lid.subarray(0,n>>2),pal,names,fills,img:imgA/pageA}}
+async function readVectors(onProg){
+  if(PL.vec)return PL.vec;
+  /* a DWG/DXF plan: lines come straight from the drawing, with their real layers */
+  const pl=S.drawing&&S.drawing.plan;if(pl&&pl.cad){const c=await DB.blobGet(pl.cad);if(c){PL.vec=c.segs;PL.vecW=c.pdfLive&&c.wid?c.wid:new Float32Array(c.segs.length/4).fill(.6);PL.vecC=c.cix;PL.vecPal=c.pal;PL.vecL=c.lix;PL.vecLay=c.names;PL.cad=c;return PL.vec}}
+  if(!PL.page)return null;
+  const r=await pdfVecScan(PL.page,PL.vp,PL.doc,onProg);
+  PL.vec=r.segs;PL.vecW=r.wid;PL.vecC=r.cid;PL.vecPal=r.pal;PL.vecL=r.lid;PL.vecLay=r.names;
   return PL.vec;
 }
 
@@ -1591,8 +1626,12 @@ async function importPlanFile(file,onStep){
   let plan;
   if(isPdf){const pdfjs=await getLib('pdf');await PDF_CLOSING;const doc=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),verbosity:0}).promise;
     let page=1;if(doc.numPages>1){page=await pickPage(doc);if(!page){await DB.blobDel(key);return null}}
-    const pg=await doc.getPage(page);const vp=pg.getViewport({scale:1});pdfClose(doc);
+    const pg=await doc.getPage(page);const vp=pg.getViewport({scale:1});
     plan={kind:'pdf',blob:key,name:file.name,page,w:vp.width,h:vp.height,N:null};
+    /* a PDF made by a drawing program becomes a live plan (every line can be picked and defined) */
+    if(PREF.pdfLive!==false){try{const res=await pdfToCad(pg,doc,f=>onStep&&onStep('קורא את הקווים '+Math.round(f*100)+'%'),new Uint8Array(await file.arrayBuffer()));const k=await pdfLiveDecide(res);
+      if(k==='live'){const ck='cad_'+uid();await DB.blobPut(ck,res.c);plan.cad=ck;plan.pdfLive=true;plan.liveN=res.n}else if(k==='scan')plan.scanned=true}catch(e){console.warn('live pdf',e)}}
+    pdfClose(doc);
   }else{const bmp=await createImageBitmap(file);plan={kind:'img',blob:key,name:file.name,w:bmp.width,h:bmp.height,mpp:null}}
   return plan;
 }
@@ -2297,12 +2336,38 @@ function keepLabeledNets(raw,data){if(!raw.length)return raw;const pw=PL.pw||Mat
 /* =========================================================
    editor: drawing stage, tools, pen/touch, pipe card, panels
    ========================================================= */
-const TOOLS=[['select','בחירה','V'],['boxsel','בחירת אזור','B'],['hand','הזזת מסך','H'],['pipe','צינור','P'],['item','אביזר ושוחה','I'],['riser','עלייה','R'],['cut','חיתוך צינור','X'],['line','קו, קיר וצורה','L'],['sym','סמלים וריהוט','G'],['dim','מידה','D'],['text','טקסט','T'],['photo','תמונה','M'],['region','שרטוט אזור','A']];
+const TOOLS=[['select','בחירה','V'],['boxsel','בחירת אזור','B'],['hand','הזזת מסך','H'],['pipe','צינור','P'],['item','אביזר ושוחה','I'],['riser','עלייה','R'],['cut','חיתוך צינור','X'],['line','קו, קיר וצורה','L'],['sym','ספריית אביזרים','G'],['dim','מידה','D'],['text','טקסט','T'],['photo','תמונה','M'],['region','שרטוט אזור','A']];
 /* what each tool does, shown on hover and in the phone's tool sheet */
-const TOOL_HINT={select:'לוחצים על דבר כדי לערוך, לגרור או למחוק אותו',boxsel:'מסמנים מלבן ובוחרים כמה דברים יחד – להזזה, שכפול, סיבוב או מחיקה',hand:'גוררים כדי לזוז בתוכנית',pipe:'לוחצים נקודה אחרי נקודה; לחיצה כפולה מסיימת',item:'לוחצים במקום שבו האביזר או השוחה',riser:'לוחצים על צינור כדי להוסיף עלייה',cut:'לוחצים על צינור כדי לחתוך אותו לשניים',line:'קווים, קירות, מלבנים ועיגולים',sym:'ריהוט, דלתות, מדרגות, שלטים, חשמל ואינסטלציה',dim:'שתי לחיצות – והמידה נכתבת',text:'לוחצים במקום וכותבים',photo:'תמונה מהאתר, נעוצה במקום בתוכנית',region:'מסמנים מלבן – כל הסימונים שבתוכו משורטטים לבד',erase:'נגיעה מוחקת דבר אחד, גרירה מוחקת אזור'};
+const TOOL_HINT={select:'לוחצים על דבר כדי לערוך, לגרור או למחוק אותו',boxsel:'מסמנים מלבן ובוחרים כמה דברים יחד – להזזה, שכפול, סיבוב או מחיקה',hand:'גוררים כדי לזוז בתוכנית',pipe:'לוחצים נקודה אחרי נקודה; לחיצה כפולה מסיימת',item:'לוחצים במקום שבו האביזר או השוחה',riser:'לוחצים על צינור כדי להוסיף עלייה',cut:'לוחצים על צינור כדי לחתוך אותו לשניים',line:'קווים, קירות, מלבנים ועיגולים',sym:'האביזרים שהכנו (אינסטלציה, חשמל, ריהוט, דלתות, שלטים) והפריטים שלך',dim:'שתי לחיצות – והמידה נכתבת',text:'לוחצים במקום וכותבים',photo:'תמונה מהאתר, נעוצה במקום בתוכנית',region:'מסמנים מלבן – כל הסימונים שבתוכו משורטטים לבד',erase:'נגיעה מוחקת דבר אחד, גרירה מוחקת אזור'};
 const TOOL_GROUPS=[['בחירה',['select','boxsel','hand']],['צנרת',['pipe','item','riser','cut']],['שרטוט',['line','sym']],['סימון',['dim','text','photo']],['עריכה',['erase','region']]];
 const PHONE_MAIN=['select','hand','pipe','item'];
-let SV=null,BG=null,STG=null,rafQ=0,tmp=null,sideTab='qty',cardFor=null,clickPts=null;
+let BOXCAD=null;/* plan lines inside the last box, when our own items were picked first */
+let SV=null,BG=null,STG=null,rafQ=0,tmp=null,sideTab='qty',cardFor=null,clickPts=null,CARDMIN=false;
+/* a new object: select it and open its card. On a phone the card starts folded so it doesn't cover the tool bar */
+const newCard=id=>{S.sel=new Set([id]);cardFor=id;CARDMIN=S.env==='phone'};
+const OBJ_NAME={pipe:'צינור',item:'אביזר',line:'קו / צורה',sym:'אביזר מהספרייה',text:'טקסט',dim:'מידה',riser:'קו עולה',photo:'תמונה'};
+document.addEventListener('click',e=>{if(e.target.closest('[data-a=pdflive]'))makePlanLive();if(e.target.closest('[data-a=selcad]')&&BOXCAD){S.sel.clear();cardFor=null;CADSEL=BOXCAD;BOXCAD=null;renderStage();cadMultiCard()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a=cardmax]');if(b){CARDMIN=false;renderCard()}});
+/* every card gets a close button (on a phone a card can't be dismissed by clicking beside it) */
+document.addEventListener('click',e=>{if(!e.target.closest('[data-a=cardclose]'))return;S.sel.clear();cardFor=null;CADFOR=null;if(typeof CADSEL!=='undefined')CADSEL=null;const h=$('#cardHost');if(h)h.innerHTML='';renderStage()});
+/* Hebrew-friendly search: 'אסלה' also finds 'אסלת …' */
+const heNorm=s=>String(s).toLowerCase().replace(/[הת](?=\s|$)/g,'').replace(/["'׳״]/g,'');const heMatch=(txt,q)=>heNorm(txt).includes(heNorm(q));
+/* copy / paste – also between drawings and projects */
+function clipCopy(){const os=[...S.sel].map(byId).filter(Boolean).map(o=>clone(o));try{localStorage.setItem('falilo-clip',JSON.stringify({from:S.drawing.id,os}))}catch(e){}toast(`הועתקו ${os.length} · Ctrl+V מדביק (גם בשרטוט אחר)`)}
+function clipPaste(){let c=null;try{c=JSON.parse(localStorage.getItem('falilo-clip')||'null')}catch(e){}if(!c||!c.os||!c.os.length){toast('אין מה להדביק');return}const off=c.from===S.drawing.id?1:0;const sh=q=>[q[0]+off,q[1]+off];const ids=[];
+  mut(()=>{for(const o0 of c.os){const o={...clone(o0),id:uid()};delete o.billedFrom;if(o.pts)o.pts=o.pts.map(sh);if(o.x!=null){o.x+=off;o.y+=off}if(o.a){o.a=sh(o.a);o.b=sh(o.b)}objs().push(o);ids.push(o.id)}});S.sel=new Set(ids);cardFor=ids.length===1?ids[0]:null;renderStage();renderCard();toast(`הודבקו ${ids.length}`)}
+/* a parallel copy of a line / pipe / wall at a set distance */
+function offsetPoly(P,d){const n=P.length;const out=[];for(let i=0;i<n;i++){const a=P[Math.max(0,i-1)],b=P[i],c=P[Math.min(n-1,i+1)];const n1=i>0?norm(a,b):null,n2=i<n-1?norm(b,c):null;let nx,ny;if(n1&&n2){nx=n1[0]+n2[0];ny=n1[1]+n2[1];const l=Math.hypot(nx,ny)||1;nx/=l;ny/=l;const cos=nx*n1[0]+ny*n1[1];const k=d/Math.max(.25,cos);out.push([b[0]+nx*k,b[1]+ny*k])}else{const m=n1||n2;out.push([b[0]+m[0]*d,b[1]+m[1]*d])}}return out
+  function norm(p,q){const dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy)||1;return [-dy/l,dx/l]}}
+async function offsetSel(){const o=cardFor&&byId(cardFor);if(!o||!o.pts||o.pts.length<2||o.shape)return;const v=await promptModal('העתק מקביל','0.5',{ph:'מרחק במטרים (מינוס = לצד השני)'});const d=parseFloat(String(v||'').replace(',','.'));if(!d)return;
+  const n={...clone(o),id:uid(),pts:offsetPoly(o.pts,d)};delete n.billedFrom;mut(()=>objs().push(n));S.sel=new Set([n.id]);cardFor=n.id;renderStage();renderCard();toast('נוצר העתק מקביל')}
+document.addEventListener('click',e=>{if(e.target.closest('[data-a=offset]'))offsetSel();if(e.target.closest('[data-a=copysel]'))clipCopy()});
+function cardCloseBtn(){const h=$('#cardHost');if(!h)return;const c=h.querySelector('.card');if(!c)return;
+  {const o=S.sel.size===1&&cardFor&&byId(cardFor);if(o&&o.pts&&o.pts.length>1&&!o.shape&&(o.t==='pipe'||o.t==='line')&&!c.querySelector('[data-a=offset]')){const r=document.createElement('div');r.className='row';r.style.cssText='gap:6px;flex-wrap:wrap';r.innerHTML=`<button class="btn sm" data-a="offset">⇉ העתק מקביל</button><button class="btn sm" data-a="copysel">${ic('copy')}העתקה (Ctrl+C)</button>`;c.appendChild(r)}}
+  if(BOXCAD&&S.sel.size===1&&!c.querySelector('[data-a=selcad]')&&BOXCAD.s.length+BOXCAD.f.length){const b=document.createElement('button');b.className='chip';b.dataset.a='selcad';b.textContent=`במקום זה: ${BOXCAD.s.length} קווים מהתוכנית`;c.prepend(b)}
+  if(c.querySelector('[data-a=selnone],[data-cm=x],[data-a=cardclose]'))return;
+  const b=document.createElement('button');b.className='btn sm icon';b.dataset.a='cardclose';b.setAttribute('aria-label','סגירה');b.innerHTML=ic('close');b.style.cssText='position:sticky;top:0;align-self:flex-end;margin-bottom:-6px;z-index:2';c.prepend(b)}
+
 
 function editorHTML(){return `
 <div class="top">
@@ -2325,7 +2390,7 @@ function editorHTML(){return `
     <svg id="sv" xmlns="http://www.w3.org/2000/svg"><g id="rooms"></g><g id="wroot"><g id="wpage" pointer-events="none"></g><g id="wctx"></g><g id="wbill"></g><g id="wgeo"></g><g id="wpipes"></g></g><g id="ov"></g></svg>
     <div class="zoomc"><button class="btn" data-a="zin" aria-label="הגדלה">${ic('plus')}</button><button class="btn" data-a="zout" aria-label="הקטנה">${ic('minus')}</button><button class="btn" data-a="fit" aria-label="התאמה למסך">${ic('fit')}</button></div>
     <div class="floatl" id="floatl"></div>
-    <div class="pbar" id="pbar"></div><button class="pbarr" id="pbL" style="left:4px" aria-label="עוד">‹</button><button class="pbarr" id="pbR" style="right:4px" aria-label="חזרה">›</button>
+    <div class="tpanel hide" id="tpanel" role="dialog" aria-label="אפשרויות הכלי"><div class="tph"><b id="tpT"></b><button class="btn sm icon" data-a="tpclose" aria-label="סגירה">${ic('close')}</button></div><div class="pbar" id="pbar"></div></div><button class="tchip hide" id="tchip" data-a="tpopen"></button>
     <div id="cardHost"></div>
   </div>
   <aside class="side" id="side"><div class="tabs" id="tabs"></div><div class="sbody" id="sbody"></div><div class="sfoot" id="sfoot"></div></aside>
@@ -2335,7 +2400,7 @@ async function openEditor(project,drawing,opt={}){markOpen({k:'d',pid:project.id
   S.project=project;S.drawing=drawing;S.sel.clear();S.undo=[];S.redo=[];cardFor=null;tmp=null;clickPts=null;
   S.typeId=(lib().pipes[0]||{}).id;S.itemId=(lib().items.find(i=>!i.riser)||{}).id;
   $('#home').classList.add('hide');const ed=$('#ed');ed.innerHTML=editorHTML();ed.classList.remove('hide');ed.classList.remove('enter');void ed.offsetWidth;ed.classList.add('enter');
-  SV=$('#sv');BG=$('#bgc');STG=$('#stage');bindStage();
+  SV=$('#sv');BG=$('#bgc');STG=$('#stage');bindStage();{const h=$('#cardHost');if(h&&typeof MutationObserver!=='undefined')new MutationObserver(cardCloseBtn).observe(h,{childList:true})}
   ed.onclick=onEdClick;
   renderTools();renderPbar();renderSide();renderHead();renderSaveChip();
   if(drawing.plan){const pg=progress('פותח את התוכנית',['טוען קובץ','מציג']);try{await openPlanRuntime(drawing.plan)}catch(e){toast(e.message)}pg.close()}
@@ -2362,22 +2427,30 @@ function renderFloat(){const d=S.drawing,p=d.plan;let sc='';
   if(p&&p.kind==='pdf')sc=p.N?`<button class="tag dk" data-a="scale">1:${p.N}${d.scaleSrc?' · '+d.scaleSrc:''}</button>`:`<button class="tag" data-a="scale" style="border-color:var(--accent);color:var(--warn)">קבע קנה מידה</button>`;
   else if(p)sc=p.mpp?`<button class="tag dk" data-a="scale">מכויל</button>`:`<button class="tag" data-a="scale" style="border-color:var(--accent);color:var(--warn)">כיול לפי קו ידוע</button>`;
   else sc=`<span class="tag dk">שרטוט חופשי · מטרים</span>`;
-  const ph=layHidden('plan');const pg=PREF.showPage&&PAGE_LAY?`${PAGE_LAY.pk} · 1:${PAGE_LAY.N}`:'';$('#floatl').innerHTML=sc+`<button class="tag ${PREF.showPage?'dk':''}" data-a="pagetoggle">${ic('sheet')} דף${pg?' · '+pg:''}</button><button class="tag ${S.drawing.hideLabels?'':'dk'}" data-a="labtoggle" title="הצגה והסתרה של התוויות">${ic(S.drawing.hideLabels?'eyeoff':'eye')} תוויות</button>`+(p?`<button class="tag ${ph?'':'dk'}" data-a="plantoggle">${ic(ph?'eyeoff':'eye')} תוכנית מקור</button>${ph?'':`<label class="tag" title="שקיפות התוכנית" style="gap:6px"><input type="range" dir="ltr" data-bga min="0" max="100" step="5" value="${Math.round((d.bgAlpha??bgDef(d))*100)}" style="width:90px;accent-color:#BA9B5F"><span data-bgav style="min-width:34px">${Math.round((d.bgAlpha??bgDef(d))*100)}%</span></label>`}`:'')}
+  const ph=layHidden('plan');const pg=pageShown()&&PAGE_LAY?`${PAGE_LAY.pk} · 1:${PAGE_LAY.N}`:'';$('#floatl').innerHTML=sc+`<button class="tag ${pageShown()?'dk':''}" data-a="pagetoggle">${ic('sheet')} דף${pg?' · '+pg:''}</button><button class="tag ${S.drawing.hideLabels?'':'dk'}" data-a="labtoggle" title="הצגה והסתרה של התוויות">${ic(S.drawing.hideLabels?'eyeoff':'eye')} תוויות</button>`+(p?`<button class="tag ${ph?'':'dk'}" data-a="plantoggle">${ic(ph?'eyeoff':'eye')} תוכנית מקור</button>${ph?'':`<label class="tag" title="שקיפות התוכנית" style="gap:6px"><input type="range" dir="ltr" data-bga min="0" max="100" step="5" value="${Math.round((d.bgAlpha??bgDef(d))*100)}" style="width:90px;accent-color:#BA9B5F"><span data-bgav style="min-width:34px">${Math.round((d.bgAlpha??bgDef(d))*100)}%</span></label>`}`:'')}
 
 /* ---------- tools & bars ---------- */
 function renderTools(){const T=Object.fromEntries(TOOLS.map(t=>[t[0],t]));T.erase=['erase','מחק','E'];const tb=k=>{const t=T[k];return `<button class="tool ${S.tool===k?'on':''}" data-tool="${k}" title="${t[1]}${t[2]&&S.env==='desktop'?' ('+t[2]+')':''} – ${TOOL_HINT[k]||''}">${ic(k)}<span>${t[1]}</span></button>`};
   if(S.env==='phone'){const main=PHONE_MAIN.slice();if(!main.includes(S.tool)&&T[S.tool])main.push(S.tool);
     $('#tools').innerHTML=main.map(tb).join('')+`<button class="tool more" data-a="toolsheet" title="כל הכלים">${ic('grid')}<span>כל הכלים</span></button>`;return}
   $('#tools').innerHTML=TOOL_GROUPS.map(([g,ks])=>`<div class="tgrp" aria-label="${g}">${ks.map(tb).join('')}</div>`).join('<div class="sep"></div>')+
-  `<div class="sep"></div><button class="tool" data-a="automenu" title="שרטוט אוטומטי מהסימונים בתוכנית">${ic('brain')}<span>שרטוט לבד</span></button><button class="tool" data-a="planmenu" title="החלפת תוכנית, קנה מידה, ספרייה וסעיפים">${ic('file')}<span>תוכנית וקנ"מ</span></button>`}
+  `<div class="sep"></div><button class="tool" data-a="automenu" title="שרטוט אוטומטי מהסימונים בתוכנית">${ic('brain')}<span>שרטוט לבד</span></button><button class="tool" data-a="planmenu" title="החלפת תוכנית, קנה מידה, ספרייה וסעיפים">${ic('file')}<span>תוכנית וקנ"מ</span></button><button class="tool" data-a="toolsheet" title="כל הכלים, עם חיפוש">${ic('grid')}<span>כל הכלים</span></button>`}
 /* phone: every tool in one sheet, by group, with a line on what it does */
 function toolSheet(){const T=Object.fromEntries(TOOLS.map(t=>[t[0],t]));T.erase=['erase','מחק','E'];
-  const m=modal(`<div class="mh"><div><h2>כלים</h2></div></div><div class="mb">${TOOL_GROUPS.map(([g,ks])=>`<div class="lbl">${g}</div><div class="tsheet">${ks.map(k=>`<button class="tsi ${S.tool===k?'on':''}" data-st="${k}">${ic(k)}<b>${T[k][1]}</b><span>${TOOL_HINT[k]||''}</span></button>`).join('')}</div>`).join('')}
+  const m=modal(`<div class="mh"><div><h2>כלים</h2></div></div><div class="mb"><input class="f tsearch" id="tsQ" placeholder="חיפוש כלי… (למשל: שטח, ענן, קיר)">${TOOL_GROUPS.map(([g,ks])=>`<div class="lbl" data-tg>${g}</div><div class="tsheet">${ks.map(k=>`<button class="tsi ${S.tool===k?'on':''}" data-st="${k}">${ic(k)}<b>${T[k][1]}</b><span>${TOOL_HINT[k]||''}</span></button>`).join('')}</div>`).join('')}
     <div class="lbl">עוד</div><div class="tsheet"><button class="tsi" data-sa="automenu">${ic('brain')}<b>אוטומטי</b><span>שרטוט אוטומטי מהתוכנית</span></button><button class="tsi" data-sa="planmenu">${ic('file')}<b>תוכנית</b><span>החלפה, קנה מידה, ספרייה וסעיפים</span></button></div></div>
     <div class="mf"><button class="btn" data-x>סגירה</button></div>`,'sheet');
-  m.onclick=e=>{const b=e.target.closest('[data-st]');if(b){closeModal(m);setTool(b.dataset.st);return}const s=e.target.closest('[data-sa]');if(s){closeModal(m);const el=document.createElement('button');el.dataset.a=s.dataset.sa;setTimeout(()=>{if(s.dataset.sa==='automenu')autoChoice();else planMenu($('#tools'))},50)}}}
-function setTool(t){S.tool=t;tmp=null;clickPts=null;GEOP=null;CADFOR=null;if(!STG)return;renderTools();renderPbar();STG.className='stage'+(t==='hand'?' hand':['pipe','cut','dim','region','item','riser','text','photo','boxsel','erase','line','sym'].includes(t)?' drawc':'');
-  hint({line:geoHint(),sym:'בוחרים סמל למטה ולוחצים על המקום בשרטוט',pipe:S.env==='desktop'?'משרטטים ביד חופשית או לוחצים נקודה-נקודה. דאבל-קליק לסיום':'משרטטים בתנועה חופשית – הקו מתיישר לבד',item:'בוחרים אביזר למטה ולוחצים על המקום',riser:'לוחצים על קצה צינור – תתווסף עלייה של 1 מ\' באותו קוטר',dim:'לוחצים על שתי נקודות',region:'מסמנים מלבן – כל הסימונים בתוכו ישורטטו',text:'לוחצים איפה לכתוב',photo:'לוחצים איפה צולמה התמונה',boxsel:'גוררים מלבן – כל מה שבתוכו ייבחר. Ctrl+A בוחר הכל',erase:'נוגעים בכל דבר כדי למחוק אותו – גם קו מבנה בודד. גרירת מלבן מוחקת את כל מה שבתוכו'}[t]||'');
+  /* one search over tools, drawing modes and library items – stays easy with any number of tools */
+  const mb=$('.mb',m);const res=document.createElement('div');res.className='tsheet';res.style.marginBottom='8px';$('#tsQ',m).after(res);
+  $('#tsQ',m).oninput=ev=>{const q=ev.target.value.trim();m.querySelectorAll('.tsi[data-st],.tsi[data-sa]').forEach(b=>b.style.display=!q||heMatch(b.textContent,q)?'':'none');m.querySelectorAll('[data-tg]').forEach(l=>{const g=l.nextElementSibling;l.style.display=!q||[...g.children].some(c=>c.style.display!=='none')?'':'none'});
+    if(!q){res.innerHTML='';return}const hits=[...GEO_MODES.filter(([k,n])=>heMatch(n,q)).map(([k,n])=>`<button class="tsi" data-sg="${k}">${ic('line')}<b>${esc(n)}</b><span>בכלי קו, קיר וצורה</span></button>`),...Object.entries(SYMS).filter(([k,s])=>s.c!=='mine-del'&&heMatch(s.n,q)).slice(0,12).map(([k,s])=>`<button class="tsi" data-ss="${k}">${symIconSVG(k)}<b>${esc(s.n)}</b><span>מהספרייה</span></button>`)];res.innerHTML=hits.join('')};
+  setTimeout(()=>{const i=$('#tsQ',m);if(i&&S.env==='desktop')i.focus()},60);void mb;
+  m.onclick=e=>{const g=e.target.closest('[data-sg]');if(g){closeModal(m);setTool('line');S.geoMode=g.dataset.sg;S.tpOpen=false;renderPbar();hint(geoHint());return}const ss=e.target.closest('[data-ss]');if(ss){closeModal(m);setTool('sym');S.symId=ss.dataset.ss;S.symCat=SYMS[S.symId].c;S.tpOpen=false;renderPbar();return}
+    const b=e.target.closest('[data-st]');if(b){closeModal(m);setTool(b.dataset.st);return}const s=e.target.closest('[data-sa]');if(s){closeModal(m);const el=document.createElement('button');el.dataset.a=s.dataset.sa;setTimeout(()=>{if(s.dataset.sa==='automenu')autoChoice();else planMenu($('#tools'))},50)}}}
+function setTool(t){/* picking a drawing tool closes the open card so it doesn't hide the plan */if(t!==S.tool&&!['select','hand','boxsel'].includes(t)&&STG){S.sel.clear();cardFor=null;CADSEL=null;const h=$('#cardHost');if(h)h.innerHTML=''}
+  if(TP_TOOLS.includes(t))S.tpOpen=t!==S.tool?true:!S.tpOpen;else S.tpOpen=false;
+  S.tool=t;tmp=null;clickPts=null;GEOP=null;CADFOR=null;if(!STG)return;renderTools();renderPbar();STG.className='stage'+(t==='hand'?' hand':['pipe','cut','dim','region','item','riser','text','photo','boxsel','erase','line','sym'].includes(t)?' drawc':'');
+  hint({line:geoHint(),sym:'בוחרים פריט בחלון ולוחצים על המקום בשרטוט',pipe:S.env==='desktop'?'משרטטים ביד חופשית או לוחצים נקודה-נקודה. דאבל-קליק לסיום':'משרטטים בתנועה חופשית – הקו מתיישר לבד',item:'בוחרים אביזר למטה ולוחצים על המקום',riser:'לוחצים על קצה צינור – תתווסף עלייה של 1 מ\' באותו קוטר',dim:'לוחצים על שתי נקודות',region:'מסמנים מלבן – כל הסימונים בתוכו ישורטטו',text:'לוחצים איפה לכתוב',photo:'לוחצים איפה צולמה התמונה',boxsel:'גוררים מלבן – כל מה שבתוכו ייבחר. Ctrl+A בוחר הכל',erase:'נוגעים בכל דבר כדי למחוק אותו – גם קו מבנה בודד. גרירת מלבן מוחקת את כל מה שבתוכו'}[t]||'');
   if(t==='photo'){}
   renderStage()}
 /* what is being changed is highlighted on the plan */
@@ -2386,7 +2459,15 @@ let hintT=null;function hint(s){let h=$('#hint');if(!s){h&&h.remove();return}if(
 function pbarArrows(){const el=$('#pbar'),L=$('#pbL'),R=$('#pbR');if(!el||!L)return;const max=el.scrollWidth-el.clientWidth;const pos=Math.abs(el.scrollLeft);L.classList.toggle('on',max>4&&pos<max-4);R.classList.toggle('on',max>4&&pos>4);
   if(!el._b){el._b=1;el.addEventListener('scroll',pbarArrows,{passive:true});el.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){el.scrollLeft-=e.deltaY;e.preventDefault()}},{passive:false});
     L.onclick=()=>el.scrollBy({left:-el.clientWidth*.7,behavior:'smooth'});R.onclick=()=>el.scrollBy({left:el.clientWidth*.7,behavior:'smooth'});new ResizeObserver(pbarArrows).observe(el)}}
-function renderPbar(){setTimeout(pbarArrows,0);const el=$('#pbar');if(!el)return;
+/* tool options open in a small panel (not a long bar); after a choice it folds to a chip that shows the choice */
+const TP_TOOLS=['pipe','item','riser','line','sym'];
+function tpSummary(){const t=S.tool;if(t==='pipe'){const p=lib().pipes.find(p=>p.id===S.typeId);return p?p.name:'בחירת סוג'}if(t==='item'||t==='riser'){const i=lib().items.find(i=>i.id===S.itemId);return i?i.name:'בחירה'}
+  if(t==='line'){const g=GEO_MODES.find(g=>g[0]===S.geoMode);return g?g[1]:''}if(t==='sym'){const s=SYMS[S.symId];return s?s.n+(S.symView==='side'?' · מבט צד':''):'בחירה'}return ''}
+function renderPbar(){const P=$('#tpanel'),C=$('#tchip'),el=$('#pbar');if(!el)return;const has=TP_TOOLS.includes(S.tool);
+  if(!has){P&&P.classList.add('hide');C&&C.classList.add('hide');el.innerHTML='';return}
+  const T=(TOOLS.find(t=>t[0]===S.tool)||[])[1]||'';$('#tpT').textContent=T;renderPbarInner(el);
+  P.classList.toggle('hide',!S.tpOpen);C.classList.toggle('hide',!!S.tpOpen);C.innerHTML=`${ic(S.tool)}<b>${esc(T)}</b><span>${esc(tpSummary())}</span><i>▾</i>`}
+function renderPbarInner(el){
   if(S.tool==='line'){geoPbar(el);return}if(S.tool==='sym'){symPbar(el);return}
   if(S.tool==='item'||S.tool==='riser'){const its=lib().items.filter(i=>S.tool==='riser'?i.riser:!i.riser);if(S.tool==='riser'&&!its.some(i=>i.id===S.itemId))S.itemId=(its[0]||{}).id;if(S.tool==='item'&&!its.some(i=>i.id===S.itemId))S.itemId=(its[0]||{}).id;
     el.innerHTML=`<span class="lbl" style="padding:0 6px">${S.tool==='riser'?'עלייה מסוג':'אביזר'}</span>`+its.map(i=>`<button class="chip ${S.itemId===i.id?'on':''}" data-pitem="${i.id}">${symIcon(i.sym,i)}${esc(i.name)}</button>`).join('')+`<button class="chip" data-a="newitem" style="border-style:dashed">+ אביזר</button>`;return}
@@ -2398,7 +2479,8 @@ const stageWH=()=>[STG.clientWidth,STG.clientHeight];
 const toScr=p=>[(p[0]-S.view.x)*S.view.k,(p[1]-S.view.y)*S.view.k];
 const toW=(x,y)=>[x/S.view.k+S.view.x,y/S.view.k+S.view.y];
 function contentBox(){const pts=[];for(const o of objs()){if(o.pts)pts.push(...o.pts);else if(o.x!=null)pts.push([o.x,o.y]);if(o.a)pts.push(o.a,o.b)}
-  if(pts.length)return bboxOf(pts);const p=S.drawing.plan;if(p){const k=planK(p);return {x0:0,y0:0,x1:p.w*k,y1:p.h*k}}return {x0:0,y0:0,x1:40,y1:28}}
+  /* with a plan, the whole plan is always in view (a few items alone would zoom far in) */
+  const p=S.drawing.plan;if(p){const k=planK(p);if(k>0&&p.w){pts.push([0,0],[p.w*k,p.h*k])}}if(pts.length)return bboxOf(pts);return {x0:0,y0:0,x1:40,y1:28}}
 function fitView(box){const b=box||contentBox();const [W,H]=stageWH();const pad=60;const w=Math.max(b.x1-b.x0,1),h=Math.max(b.y1-b.y0,1);
   const k=Math.min((W-pad*2)/w,(H-pad*2-70)/h);S.view={k,x:(b.x0+b.x1)/2-W/2/k,y:(b.y0+b.y1)/2-(H-70)/2/k};renderStage()}
 function zoomAt(f,sx,sy){const [W,H]=stageWH();if(sx==null){sx=W/2;sy=H/2}const w=toW(sx,sy);S.view.k=clamp(S.view.k*f,.02,4000);S.view.x=w[0]-sx/S.view.k;S.view.y=w[1]-sy/S.view.k;renderStage()}
@@ -2450,14 +2532,16 @@ function _render(bgOnly){
 }
 /* the submission page drawn behind the work: what you see is what you send */
 let PAGE_C=null;_onChanged.unshift(()=>{PAGE_C=null});   // first, so the redraw that follows uses the new page
-function renderPage(){const el=$('#wpage');if(!el)return;const d=S.drawing;if(!d.objects.some(o=>o.t==='pipe'||o.t==='item'||o.t==='line'||o.t==='sym')){if(el.innerHTML)el.innerHTML='';SV.classList.remove('paged');return}const SHOW=!!PREF.showPage;
+function renderPage(){const el=$('#wpage');if(!el)return;const d=S.drawing;if(!d.objects.some(o=>o.t==='pipe'||o.t==='item'||o.t==='line'||o.t==='sym')){if(el.innerHTML)el.innerHTML='';SV.classList.remove('paged');return}const SHOW=pageShown(d);
   if(PAGE_C&&el.dataset.k===PAGE_C)return;
   try{const r=sheetSVG(d,S.project,{page:0,frameOnly:true,labelsOnly:true,noFrame:!SHOW});if(SHEET_LAB_NEW){SHEET_LAB_NEW=false;scheduleSave()}const lay=r.lay;if(!lay){el.innerHTML='';return}const s=1000/lay.N;const bb=lay.bb;const cx=(bb.x0+bb.x1)/2,cy=(bb.y0+bb.y1)/2,acx=(lay.area.x0+lay.area.x1)/2,acy=(lay.area.y0+lay.area.y1)/2;
     const wx=cx-acx/s,wy=cy-acy/s,ww=lay.pw/s,wh=lay.ph/s;const inner=r.svg.replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'');
-    el.innerHTML=`${SHOW?`<rect x="${wx+ww*.004}" y="${wy+wh*.006}" width="${ww}" height="${wh}" fill="#00000014"/><rect x="${wx}" y="${wy}" width="${ww}" height="${wh}" fill="#fff"/>`:''}<svg x="${wx}" y="${wy}" width="${ww}" height="${wh}" viewBox="0 0 ${lay.pw} ${lay.ph}" overflow="visible" style="direction:ltr">${inner}</svg>`;
+    el.innerHTML=`${SHOW&&!d.plan?`<rect x="${wx+ww*.004}" y="${wy+wh*.006}" width="${ww}" height="${wh}" fill="#00000014"/><rect x="${wx}" y="${wy}" width="${ww}" height="${wh}" fill="#fff"/>`:''}<svg x="${wx}" y="${wy}" width="${ww}" height="${wh}" viewBox="0 0 ${lay.pw} ${lay.ph}" overflow="visible" style="direction:ltr">${inner}</svg>`;
     PAGE_C=String(Date.now());el.dataset.k=PAGE_C;SV.classList.toggle('paged',SHOW);PAGE_LAY={pk:lay.pk,N:lay.N,orient:lay.orient,box:[wx,wy,wx+ww,wy+wh]};renderFloat()}catch(e){console.warn('page',e);el.innerHTML=''}}
 let PAGE_LAY=null;
-function fitPage(){if(PAGE_LAY&&PREF.showPage){const b=PAGE_LAY.box;fitView({x0:b[0],y0:b[1],x1:b[2],y1:b[3]})}else fitView()}
+/* the submission page is drawn over the work only when asked: on a DWG it is off until turned on in that drawing */
+const pageShown=(d=S.drawing)=>d&&d.plan&&d.plan.cad?!!d.showPage:!!PREF.showPage;
+function fitPage(){if(PAGE_LAY&&pageShown()){const b=PAGE_LAY.box;fitView({x0:b[0],y0:b[1],x1:b[2],y1:b[3]})}else fitView()}
 function renderOverlay(){
   const d=S.drawing,v=S.view,m=envMul();let h='';const placed=[];const [W,H]=stageWH();
   const fits=(x,y,w,hh)=>{const r={x0:x-w/2-3,y0:y-hh/2-3,x1:x+w/2+3,y1:y+hh/2+3};if(placed.some(p=>!(r.x1<p.x0||r.x0>p.x1||r.y1<p.y0||r.y0>p.y1)))return false;placed.push(r);return true};
@@ -2551,7 +2635,7 @@ let lpT=null;
 /* drag a printed label on the page (select tool) – its place is saved for the PDF too */
 function labDown(e,p){const lb=e.target.closest&&e.target.closest('#wpage [data-lab]');if(!lb||S.tool!=='select'||!PAGE_LAY)return false;const key=lb.dataset.lab;const d=S.drawing;d.labels=d.labels||{};const o=d.labels[key]||{};pushUndo();
   dragging={k:'lab',key,el:lb,start:p,o:{dx:o.dx||0,dy:o.dy||0},mm:PAGE_LAY.N/1000*S.view.k,moved:false};return true}
-function onDown(e){
+function onDown(e){CARDMIN=false;if(S.tpOpen){S.tpOpen=false;renderPbar()}
   const p=ptOf(e);if(e.isPrimary&&PTR.size){PTR.clear();if(gesture&&gesture.k==='pinch')gesture=null}PTR.set(e.pointerId,{p,t:e.pointerType});try{SV.setPointerCapture(e.pointerId)}catch(_){}
   if(e.pointerType==='pen')lastPen=Date.now();
   if(e.pointerType==='touch'&&S.env==='pen'&&Date.now()-lastPen<600)return;                      // palm rejection
@@ -2581,9 +2665,9 @@ function onDown(e){
     case 'pipe':{if(clickPts){return}tmp={k:'stroke',raw:[w],t0:Date.now(),scr:[p]};const sn=nearestPipePoint(w,16);if(sn){tmp.raw[0]=sn.p;tmp.startSnap=sn}snapMark=sn?sn.p:null;renderStage();return}
     case 'cut':cutAt(p,w);return;
     case 'line':geoDown(p,w,e);return;
-    case 'sym':{if(!SYMS[S.symId])return;const o={id:uid(),t:'sym',sid:S.symId,x:w[0],y:w[1],rot:0};if(S.symView==='side'&&SYM_ELEV[S.symId])o.view='side';mut(()=>objs().push(o));S.sel=new Set([o.id]);cardFor=o.id;renderStage();renderCard();return}
+    case 'sym':{if(!SYMS[S.symId])return;const o={id:uid(),t:'sym',sid:S.symId,x:w[0],y:w[1],rot:0};if(S.symView==='side'&&SYM_ELEV[S.symId])o.view='side';mut(()=>objs().push(o));newCard(o.id);renderStage();renderCard();return}
     case 'region':tmp={k:'rect',a:w,b:w};return;
-    case 'dim':case 'calib':{const sn=S.tool==='dim'?nearestPipePoint(w,14):null;tmp={k:'line',a:sn?sn.p:w,b:sn?sn.p:w};return}
+    case 'dim':case 'calib':{const sn=S.tool==='dim'?nearestPipePoint(w,14):null;if(tmp&&tmp.k==='line'&&tmp.wait){tmp.wait=false;tmp.b=sn?sn.p:w;return}tmp={k:'line',a:sn?sn.p:w,b:sn?sn.p:w};return}
   }
 }
 function onMove(e){{const q=PTR.get(e.pointerId);if(q){const np=ptOf(e);if(D(np,q.p)>8)clearTimeout(lpT)}}
@@ -2638,7 +2722,9 @@ async function onUp(e){clearTimeout(lpT);
       if(S.env==='desktop'||e.pointerType==='mouse'){clickPts=[t.raw[0]];hint('ממשיכים בלחיצות. לחיצה על הנקודה האחרונה או דאבל-קליק מסיימים')}renderStage();return}
     commitStroke(t);return}
   if(t.k==='rect'){const r={x0:Math.min(t.a[0],t.b[0]),y0:Math.min(t.a[1],t.b[1]),x1:Math.max(t.a[0],t.b[0]),y1:Math.max(t.a[1],t.b[1])};
-    if(t.sel){for(const o of objs())if(objEditable(o)&&inRect(o,r))S.sel.add(o.id);cardFor=S.sel.size===1?[...S.sel][0]:null;renderStage();renderCard();return}
+    if(t.sel){for(const o of objs())if(objEditable(o)&&inRect(o,r))S.sel.add(o.id);
+      BOXCAD=null;if(CADV.c&&S.drawing.plan&&S.drawing.plan.cad){const got=cadInRect(r);if(got.s.length||got.t.length||got.f.length){if(!S.sel.size){CADSEL=got;cardFor=null;renderStage();cadMultiCard();return}BOXCAD=got}}
+      cardFor=S.sel.size===1?[...S.sel][0]:null;renderStage();renderCard();return}
     if(t.erase){const d=S.drawing;const sa=toScr(t.a),sb=toScr(t.b);
       if(D(sa,sb)<10){ // a tap: delete the one thing under the finger – an object, or a single structure line
         const h=hitDeep(...sa);if(h&&h.id){if(!(await askDel(1,objWhat(byId(h.id)))))return;mut(()=>{d.objects=objs().filter(o=>o.id!==h.id);S.sel.delete(h.id)});cardFor=null;renderCard();toast('נמחק · ביטול מחזיר');return}
@@ -2652,7 +2738,7 @@ async function onUp(e){clearTimeout(lpT);
       if(!d.ctx){if(gone.length)toast(`${gone.length} נמחקו · ביטול מחזיר`);renderStage();return}const _in=(x,y)=>x>=r.x0&&x<=r.x1&&y>=r.y0&&y<=r.y1;const cut=a=>{const o=[];for(let i=0;i<a.length;i+=4)if(!(inside(a[i],a[i+1])&&inside(a[i+2],a[i+3])))o.push(a[i],a[i+1],a[i+2],a[i+3]);return o};
       mut(()=>{d.ctx.segs=cut(d.ctx.segs);if(d.ctx.strong)d.ctx.strong=cut(d.ctx.strong);if(d.ctx.rooms)d.ctx.rooms=d.ctx.rooms.filter(q=>!inside(q.x,q.y))});SV.dataset.ck='';if(gone.length)toast(`${gone.length} נמחקו · ביטול מחזיר`);return}
     if((r.x1-r.x0)*S.view.k>20)regionAuto(r);renderStage();return}
-  if(t.k==='line'){if(D(toScr(t.a),toScr(t.b))<8){renderStage();return}
+  if(t.k==='line'){if(D(toScr(t.a),toScr(t.b))<8){/* a tap: the second tap gives the end (or drag in one go) */if(!t.wait&&(S.tool==='dim'||S.tool==='calib')&&!t.tapped){t.wait=true;t.tapped=true;tmp=t;hint('לוחצים בנקודה השנייה');renderStage();return}renderStage();return}
     if(S.tool==='dim')mut(()=>objs().push({id:uid(),t:'dim',a:t.a,b:t.b,off:12/S.view.k}));
     else if(S.tool==='calib')finishCalib(t.a,t.b);return}
 }
@@ -2662,6 +2748,9 @@ document.addEventListener('keydown',e=>{if(!S.drawing||$('#ed').classList.contai
   const k=(/^Key[A-Z]$/.test(e.code)?e.code.slice(3):e.key).toLowerCase();
   if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?doRedo():doUndo();return}
   if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();doRedo();return}
+  if((e.ctrlKey||e.metaKey)&&k==='c'&&S.sel.size){e.preventDefault();clipCopy();return}
+  if((e.ctrlKey||e.metaKey)&&k==='v'){e.preventDefault();clipPaste();return}
+  if((e.ctrlKey||e.metaKey)&&k==='d'&&S.sel.size){e.preventDefault();dupSel();return}
   if(k==='delete'||k==='backspace'){if(S.sel.size){e.preventDefault();delSel()}return}
   if((e.ctrlKey||e.metaKey)&&k==='a'){e.preventDefault();S.sel=new Set(objs().filter(objEditable).map(o=>o.id));cardFor=null;renderStage();renderCard();return}
   if(GEOP&&(k==='escape'||k==='enter')){geoFinish();return}
@@ -2743,10 +2832,12 @@ async function delSel(){if(!S.sel.size)return;const n=S.sel.size;if(!(await askD
 
 /* ---------- object card (next to the selection) ---------- */
 function renderCard(){const host=$('#cardHost');if(!host)return;
+  if(CARDMIN&&S.env==='phone'&&S.sel.size===1&&cardFor&&byId(cardFor)){const o=byId(cardFor);
+    host.innerHTML=`<div class="card cmin" style="top:10px;right:50%;transform:translateX(50%);width:auto;flex-direction:row;align-items:center;gap:8px;padding:8px 10px"><b style="font-size:14px">${OBJ_NAME[o.t]||'פריט'} נוסף</b><button class="btn sm" data-a="cardmax">הגדרות ▾</button><button class="btn sm icon" data-a="selnone" aria-label="סגירה">${ic('close')}</button></div>`;return}
   if(S.sel.size>1){const os=[...S.sel].map(byId).filter(Boolean);const np=os.filter(o=>o.t==='pipe').length,ni=os.filter(o=>o.t==='item').length;const len=os.filter(o=>o.t==='pipe').reduce((a,o)=>a+pipeLen(o),0);
-    host.innerHTML=`<div class="card selbar" style="top:12px;right:50%;transform:translateX(50%);width:auto;max-width:94%;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px"><b style="font-size:15px">${S.sel.size} נבחרו</b><span class="pill mu">${np} צינורות · ${fu(len,1)} ${curU().t}</span>${ni?`<span class="pill mu">${ni} אביזרים</span>`:''}
+    host.innerHTML=`<div class="card selbar" style="top:12px;right:50%;transform:translateX(50%);width:auto;max-width:94%;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px"><b style="font-size:15px">${S.sel.size} נבחרו</b>${BOXCAD&&BOXCAD.s.length+BOXCAD.f.length?`<button class="chip" data-a="selcad">במקום זה: ${BOXCAD.s.length} קווים מהתוכנית</button>`:''}<span class="pill mu">${np} צינורות · ${fu(len,1)} ${curU().t}</span>${ni?`<span class="pill mu">${ni} אביזרים</span>`:''}
       ${np?`<select class="f" id="selType" style="width:170px;min-height:38px"><option value="">החלפת סוג לכל הצינורות…</option>${lib().pipes.map(p=>`<option value="${p.id}">${esc((p.mat?p.mat+' ':'')+p.dia)}</option>`).join('')}</select>`:''}
-      <button class="btn sm" data-a="selok">${ic('check')}אישור</button><button class="btn sm" data-a="selall">${ic('selall')}הכל</button><button class="btn sm icon" data-a="dup" aria-label="שכפול">${ic('copy')}</button><button class="btn sm danger" data-a="del">${ic('trash')}מחיקה</button><button class="btn sm icon" data-a="selnone" aria-label="ביטול בחירה">${ic('close')}</button>
+      <button class="btn sm" data-a="selok">${ic('check')}אישור</button><button class="btn sm" data-a="selall">${ic('selall')}הכל</button><button class="btn sm" data-a="sel2lib" title="שמירת מה שנבחר כפריט בספרייה שלי">${ic('plus')}לספרייה</button><button class="btn sm icon" data-a="dup" aria-label="שכפול">${ic('copy')}</button><button class="btn sm danger" data-a="del">${ic('trash')}מחיקה</button><button class="btn sm icon" data-a="selnone" aria-label="ביטול בחירה">${ic('close')}</button>
       <div class="row" style="flex-basis:100%;gap:6px;flex-wrap:wrap;align-items:center">${np&&ni?`<button class="chip" data-a="selonly" data-v="pipe">רק צינורות</button><button class="chip" data-a="selonly" data-v="item">רק אביזרים</button>`:''}
         <span style="font-size:13px;color:var(--muted)">גודל:</span><button class="btn sm" data-a="selscale" data-v="0.8">הקטנה −</button><button class="btn sm" data-a="selscale" data-v="1.25">הגדלה +</button><input class="f" id="selPct" inputmode="decimal" placeholder="%" style="width:70px;min-height:36px"><button class="btn sm" data-a="selscale" data-v="pct">החלה</button>
         <span style="font-size:13px;color:var(--muted);margin-inline-start:6px">סיבוב:</span><button class="btn sm" data-a="selrot" data-v="90">${ic('rotate')}90°</button><button class="btn sm" data-a="selrot" data-v="-90">−90°</button><button class="btn sm" data-a="selrot" data-v="ask">זווית…</button>
@@ -2787,7 +2878,7 @@ function renderCard(){const host=$('#cardHost');if(!host)return;
   if(o.undef){const lt=o.t==='pipe'&&S.lastType&&pipeT(S.lastType);h=`<div style="background:#BA9B5F1A;border:1.5px solid #BA9B5F;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.5"><b>להגדרה · </b>${o.t==='pipe'?'בוחרים סוג וקוטר, ואז כותבים אורך':'עלייה כברירת מחדל. אם זה מחסום או אביזר – בוחרים למטה'}${lt?`<div style="margin-top:6px"><button class="btn sm gold" data-ctype="${lt.id}">כמו הקודם: ${esc(lt.name)}</button></div>`:''}</div>`+h}
   if(isDoubt(o))h=`<div style="background:#C0392B12;border:1.5px solid #C0392B;color:#9B2C20;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.5"><b>ענן אדום · </b>${esc(o.doubt)}</div>`+h;
   h=`<div class="row" style="justify-content:flex-end;margin:-4px 0 -2px"><button class="btn sm danger" data-a="del" title="מחיקה (Delete)">${ic('trash')}מחיקה</button></div>`+h;
-  host.innerHTML=`<div class="card" id="card">${h}</div>`;placeCard(o)}
+  host.innerHTML=`<div class="card" id="card">${h}${ulPick(o)}</div>`;placeCard(o)}
 function placeCard(o){const c=$('#card');if(!c)return;const pts=o.pts||(o.a?[o.a,o.b]:[[o.x,o.y]]);const b=bboxOf(pts.map(toScr));const [W,H]=stageWH();const cw=c.offsetWidth,ch=c.offsetHeight;
   let x=b.x1+24,y=(b.y0+b.y1)/2-ch/2;if(x+cw>W-10)x=b.x0-cw-24;if(x<10)x=clamp((b.x0+b.x1)/2-cw/2,10,W-cw-10),y=b.y1+24;y=clamp(y,10,H-ch-90);c.style.left=x+'px';c.style.top=y+'px'}
 document.addEventListener('input',ev=>{const el=ev.target;if(!el.closest||!el.closest('#card')||!cardFor)return;const o=byId(cardFor);if(!o)return;const id=el.id;const lab=el.nextElementSibling;
@@ -2821,8 +2912,10 @@ function renderSide(){const el=$('#sbody');if(!el)return;const ck=computeChecks(
   else if(sideTab==='lay'){const d=S.drawing;const cnt=k=>objs().filter(o=>layerOf(o)===k).length;
     const rows=[...lib().pipes.filter(p=>cnt('p:'+p.id)).map(p=>['p:'+p.id,(p.mat?p.mat+' ':'צינור ')+diaTxt(p.dia),`<span class="sw" style="background:${p.color};width:22px"></span>`,cnt('p:'+p.id)]),
       ...LAYERS_FIXED.filter(([k])=>k==='plan'?d.plan:k.startsWith('ctx:')?d.ctx:k==='billed'?(d.billed||[]).length:cnt(k)).map(([k,n])=>[k,n,'',k.startsWith('ctx:')||k==='plan'||k==='billed'?'':cnt(k)])];
-    el.innerHTML=`<div class="lbl" style="padding:2px 4px 8px">כל סוג בשכבה נפרדת · ✓ = שכבה פעילה (מוצגת) · מנעול = נעילה לעריכה</div>`+rows.map(([k,n,sw,c])=>{const st=layState(k);return `<div class="qrow" style="cursor:default"><span style="width:26px;display:flex;justify-content:center">${sw}</span><div class="d"><div ${st.hidden?'style="opacity:.45"':''}>${esc(n)}</div>${c!==''?`<div class="c">${c} פריטים</div>`:''}</div>
+    el.innerHTML=`<div style="font-size:12px;color:var(--muted);padding:0 4px 8px">✓ = מוצגת · מנעול = נעולה לעריכה</div>`+rows.map(([k,n,sw,c])=>{const st=layState(k);return `<div class="qrow" style="cursor:default"><span style="width:26px;display:flex;justify-content:center">${sw}</span><div class="d"><div ${st.hidden?'style="opacity:.45"':''}>${esc(n)}</div>${c!==''?`<div class="c">${c} פריטים</div>`:''}</div>
       <button class="btn sm icon laychk ${st.hidden?'':'on'}" data-layeye="${k}" title="${st.hidden?'כבויה – לחיצה מפעילה':'פעילה – לחיצה מכבה'}" aria-label="הפעלה וכיבוי">${st.hidden?'':ic('check')}</button><button class="btn sm icon" data-laylock="${k}" aria-label="נעילה" ${st.locked?'style="color:var(--warn);border-color:#FED7AA"':''}>${ic(st.locked?'lockic':'unlock')}</button></div>`}).join('');
+    {const pl=S.drawing.plan;const live=pl&&pl.kind==='pdf'&&!pl.cad?`<div class="row" style="justify-content:space-between;gap:8px;background:var(--bg);border-radius:12px;padding:9px 10px;margin-bottom:10px"><span style="font-size:13px">${pl.scanned?'PDF סרוק – אין בו קווים':'התוכנית היא PDF רגיל (תמונה)'}</span><button class="btn sm gold" data-a="pdflive">להפוך לתוכנית חיה</button></div>`:'';
+    el.innerHTML=live+ulRows()+`<div class="lbl" style="padding:6px 4px 8px">שכבות לפי סוג</div>`+el.innerHTML}
     el.innerHTML+=cadLayRows();
     $('#sfoot').innerHTML=`<button class="btn sm" data-a="layshowall">${ic('eye')}להציג הכל</button><button class="btn sm" data-a="layunlockall">${ic('unlock')}לשחרר הכל</button>`}
   else{el.innerHTML=`<div class="lbl" style="padding:2px 4px 8px">סוגי צנרת של ${esc(S.project.name)}</div>`+lib().pipes.map(p=>`<div class="qrow" data-edtype="${p.id}"><span class="sw" style="background:${p.color};width:26px"></span><div class="d"><div>${esc(p.name)}</div><div class="c">${esc(p.section||'ללא סעיף')}</div></div>${ic('pen')}</div>`).join('')+
@@ -2855,8 +2948,8 @@ async function onEdClick(e){
   const t=e.target.closest('[data-tool],[data-a],[data-ptype],[data-pitem],[data-ctype],[data-citem],[data-tab],[data-qkey],[data-chk],[data-edtype],[data-editem]');if(!t)return;
   const ds=t.dataset;
   if(ds.tool){if(ds.tool==='photo'&&false)return;setTool(ds.tool);return}
-  if(ds.ptype){S.typeId=ds.ptype;renderPbar();if(S.tool!=='pipe')setTool('pipe');return}
-  if(ds.pitem){S.itemId=ds.pitem;renderPbar();return}
+  if(ds.ptype){S.typeId=ds.ptype;if(S.tool!=='pipe')setTool('pipe');S.tpOpen=false;renderPbar();return}
+  if(ds.pitem){S.itemId=ds.pitem;S.tpOpen=false;renderPbar();return}
   if(ds.ctype){const o=byId(cardFor);S.lastType=ds.ctype;if(o)flashObj(o.id);if(o)mut(()=>{o.typeId=ds.ctype;o.ok=true;o.undef=false;for(const i of objs())if(i.t==='item'&&i.typeId&&D([i.x,i.y],o.pts[0])<0.05||i.t==='item'&&i.typeId&&D([i.x,i.y],o.pts[o.pts.length-1])<0.05)i.typeId=ds.ctype});return}
   if(ds.citem){const o=byId(cardFor);if(o)mut(()=>{o.itemId=ds.citem;o.ok=true;o.undef=false});return}
   if(ds.tab){sideTab=ds.tab;renderSide();return}
@@ -2908,6 +3001,7 @@ async function onEdClick(e){
     case 'layunlockall':for(const v of Object.values(S.drawing.layers||{}))v.locked=false;renderSide();renderStage();scheduleSave();break;
     case 'sections':sectionsModal();break;
     case 'toolsheet':toolSheet();break;
+    case 'tpclose':S.tpOpen=false;renderPbar();break;case 'tpopen':S.tpOpen=true;renderPbar();break;
     case 'automenu':autoChoice();break;
     case 'planmenu':planMenu(t);break;
   }
@@ -2993,7 +3087,7 @@ setInterval(()=>{if(S.drawing)document.querySelectorAll('.tools,.pbar').forEach(
 /* page settings right from the drawing: show/hide the page, paper, direction, print scale – everything redraws at once */
 function pageMenu(){const d=S.drawing;const L=PAGE_LAY||{};const has=d.objects.some(o=>o.t==='pipe'||o.t==='item'||o.t==='line'||o.t==='sym');
   const m=modal(`<div class="mh"><div><h2>הדף</h2><p>${has&&L.pk?`עכשיו: ${L.pk} · ${L.orient==='portrait'?'לאורך':'לרוחב'} · 1:${L.N}`:'הדף יופיע אחרי שמשרטטים משהו'}</p></div></div><div class="mb">
-    <label class="row" style="font-size:15px;gap:10px"><input type="checkbox" id="pgShow" ${PREF.showPage?'checked':''} style="width:22px;height:22px">להציג את הדף בזמן השרטוט (מה שרואים = מה שיודפס)</label>
+    <label class="row" style="font-size:15px;gap:10px"><input type="checkbox" id="pgShow" ${pageShown()?'checked':''} style="width:22px;height:22px">להציג את הדף בזמן השרטוט (מה שרואים = מה שיודפס)</label>
     <div class="lbl">גודל דף</div><div class="chips">${['A4','A3','A2','A1','A0'].map(p=>`<button class="chip ${L.pk===p?'on':''}" data-pp="${p}">${p}</button>`).join('')}</div>
     <div class="lbl">כיוון</div><div class="chips"><button class="chip ${L.orient==='landscape'?'on':''}" data-po="landscape">לרוחב</button><button class="chip ${L.orient==='portrait'?'on':''}" data-po="portrait">לאורך</button></div>
     <div class="lbl">קנה מידה בהדפסה</div><div class="chips">${[20,25,50,75,100,125,150,200,250,500].map(n=>`<button class="chip ${L.N===n?'on':''}" data-pn="${n}">1:${n}</button>`).join('')}</div>
@@ -3005,7 +3099,7 @@ function pageMenu(){const d=S.drawing;const L=PAGE_LAY||{};const has=d.objects.s
     const po=t.closest('[data-po]');if(po)apply(()=>{SH.orient=po.dataset.po});
     const pn=t.closest('[data-pn]');if(pn)apply(()=>{SH.N=+pn.dataset.pn});
     if(t.closest('[data-pfit]'))apply(()=>{SH.paper='auto';SH.orient='auto';SH.N=null})};
-  $('#pgShow',m).onchange=ev=>{PREF.showPage=ev.target.checked;savePref();PAGE_C=null;renderStage();setTimeout(()=>{renderFloat();fitPage()},40)}}
+  $('#pgShow',m).onchange=ev=>{if(d.plan&&d.plan.cad){d.showPage=ev.target.checked;scheduleSave()}else{PREF.showPage=ev.target.checked;savePref()}PAGE_C=null;renderStage();setTimeout(()=>{renderFloat();fitPage()},40)}}
 
 window.addEventListener('blur',()=>{PTR.clear();if(gesture&&gesture.k==='pinch')gesture=null});
 
@@ -3476,7 +3570,7 @@ function sheetSVG(d,P,opt={}){const LBONLY=!!opt.labelsOnly;
   if(P.company)g+=`<text x="${tx0+tw/2}" y="${ph-m-1.6-bh*4-7-6-2}" font-size="2.6" ${F} font-weight="700" fill="${ink}" text-anchor="middle" direction="rtl">${esc(P.company)}</text>`;
   }
   if(opt.noFrame&&gEnd)g=g.slice(g0,gEnd);
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${pw} ${ph}" width="${pw}mm" height="${ph}mm" style="direction:ltr">${opt.fontCss?`<style>${opt.fontCss}</style>`:''}<rect width="${pw}" height="${ph}" fill="#fff"/>${g}</svg>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${pw} ${ph}" width="${pw}mm" height="${ph}mm" style="direction:ltr">${opt.fontCss?`<style>${opt.fontCss}</style>`:''}${opt.noFrame||LBONLY?'':`<rect width="${pw}" height="${ph}" fill="#fff"/>`}${g}</svg>`;
   return {svg,lay:{...lay,pages}};
 }
 
@@ -3591,7 +3685,7 @@ function xlTable(ws,lang,startRow,head,rows,widths,numCols){const font='Arial';c
   rows.forEach((row,ri)=>{const r=ws.getRow(startRow+1+ri);row.forEach((v,i)=>{const c=r.getCell(i+1);c.value=v;c.font={name:font,size:11,color:{argb:'FF1F2A26'},bold:!!(numCols.includes(i)&&v!=='')};c.border=xlB;const num=typeof v==='number';if(num)c.numFmt='#,##0.00';c.alignment={horizontal:num?'center':lang==='he'?'right':'left',vertical:'middle',readingOrder:lang==='he'?'rtl':'ltr',wrapText:true,indent:num?0:1};if(ri%2)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFAF7F0'}}});r.height=20});
   widths.forEach((w,i)=>{ws.getColumn(i+1).width=w});ws.views=[{...ws.views[0],state:'frozen',ySplit:startRow}];return startRow+rows.length+1}
 const xlQty=(r,lang)=>Math.round((r.unit==='m'?qv(r.qty,'m'):r.qty)*100)/100;
-const xlUnit=(r,lang)=>r.unit==='m'?(lang==='he'?ut('m'):curU().e):XL_T[lang].u;
+const xlUnit=(r,lang)=>r.unit==='m'?(lang==='he'?ut('m'):curU().e):r.unit==='m2'?(lang==='he'?'מ"ר':'m²'):XL_T[lang].u;
 function xlBillRows(d,P,lang){const T=XL_T[lang];return quantities(d,P.lib).map(r=>[r.section||'',r.desc==='צינור'?T.pipe:r.desc,r.mat||'',diaTxt(r.dia),xlUnit(r,lang),xlQty(r,lang),r.over?T.over:r.risers?T.ris(r.risers):''])}
 function xlInfo(P,d,lang){const T=XL_T[lang];const date=(d&&d.date||'').split('-').reverse().join('.');return [[T.client,P.client||P.name],[T.site,P.site||P.name],[T.exec,P.company||P.by],[T.main,P.mainContractor||P.contact],...(d?[[T.bill,d.name.replace(/^חשבון\s*/,'')],[T.date,date]]:[])]}
 async function xlBlob(wb){const buf=await wb.xlsx.writeBuffer();return new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
@@ -3644,7 +3738,7 @@ function cadPaper(x,cad,o){const {wx0,wy0,kM,px,s,W,H}=o;const k=kM*s*px;   // p
   const X=v=>(v*kM-wx0)*s*px,Y=v=>(v*kM-wy0)*s*px;const a=cad.segs,pal=cad.pal||[],ci=cad.cix;
   x.lineCap='round';x.lineWidth=Math.max(1,CAD_LINE*px);const by=new Map();
   for(let j=0,n=a.length/4;j<n;j++){const x1=X(a[j*4]),y1=Y(a[j*4+1]),x2=X(a[j*4+2]),y2=Y(a[j*4+3]);if(Math.max(x1,x2)<0||Math.min(x1,x2)>W||Math.max(y1,y2)<0||Math.min(y1,y2)>H)continue;
-    const c=pal[ci?ci[j]:0]||'#333';let p=by.get(c);if(!p){p=new Path2D();by.set(c,p)}p.moveTo(x1,y1);p.lineTo(x2,y2)}
+    const c=String(pal[ci?ci[j]:0]||'#333').replace('fill:','');let p=by.get(c);if(!p){p=new Path2D();by.set(c,p)}p.moveTo(x1,y1);p.lineTo(x2,y2)}
   for(const [c,p] of by){x.strokeStyle=/^#?f{3,6}$/i.test(c)?'#888':c;x.stroke(p)}
   const T=(cad.texts||[]).filter(t=>t.s&&String(t.s).trim()).map(t=>{const mm=t.h*kM*s;return {t,mm:Math.min(CAD_TXT_MAX,Math.max(CAD_TXT_MIN,mm))}}).sort((p,q)=>q.mm-p.mm);
   const placed=[];const hit=b=>placed.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]);
@@ -4860,10 +4954,10 @@ async function uploadPlan(kind){
     const d=S.drawing;const old=d.plan;d.plan=plan;d.ctx=null;d.autoDone=false;PL.data=null;PL.vec=null;
     pg.set(.45,'מציג את התוכנית');await openPlanRuntime(plan);
     let info=null;
-    if(plan.kind==='pdf'){pg.set(.7,'מחפש קנה מידה וסימונים');const data=await readPlanData();const sc=plan.cad?null:detectScale(data);if(sc){plan.N=sc.N;d.scaleSrc=sc.src==='measure'?'לפי המדידות שלך':'לפי התוכנית'}if(plan.cad)d.scaleSrc='מקובץ ה-DWG (מדויק)';info={marks:data.marks.length,scale:sc}}
+    if(plan.kind==='pdf'){pg.set(.7,'מחפש קנה מידה וסימונים');const data=await readPlanData();const sc=plan.cad&&!plan.pdfLive?null:detectScale(data);if(sc){plan.N=sc.N;d.scaleSrc=sc.src==='measure'?'לפי המדידות שלך':'לפי התוכנית'}if(plan.cad&&!plan.pdfLive)d.scaleSrc='מקובץ ה-DWG (מדויק)';info={marks:data.marks.length,scale:sc}}
     pg.close();if(old&&old.blob!==plan.blob)DB.blobDel(old.blob).catch(()=>{});
     S.drawing.view=null;fitView({x0:0,y0:0,x1:plan.w*planK(plan),y1:plan.h*planK(plan)});changed();
-    if(plan.kind==='pdf'){if(!plan.cad)await scaleModal(true,true);
+    if(plan.kind==='pdf'){if(plan.pdfLive)toast(`תוכנית חיה: ${(plan.liveN||0).toLocaleString()} קווים – לוחצים על קו כדי להגדיר אותו, או בוחרים אזור`);else if(plan.scanned)toast('PDF סרוק (תמונה) – משרטטים מעליו כרגיל');if(!plan.cad||plan.pdfLive)await scaleModal(true,true);
       if(info.marks){const dd=await readPlanData();if(dd.marks.some(m=>isFalPipe(m.color)||isFalItem(m.color)))autoModal();else autoChoice()}else layersModal()}
     else{const k=await new Promise(res=>{const m=modal(`<div class="mh"><div><h2>מה בתמונה?</h2><p>כדי שהאורכים יהיו במטרים, מכיילים לפי קו אחד שהאורך שלו ידוע</p></div></div><div class="mb"><div class="opts">
         <button class="opt" data-k="sketch"><b>שרטוט יד על דף</b><span>אבנה רק את הצורה. אחר כך לוחצים על כל קו ועיגול ומגדירים סוג, קוטר ואורך</span></button><button class="opt" data-k="marked"><b>תוכנית מסומנת במרקר</b><span>אכייל ואז אזהה את צבעי המרקר</span></button><button class="opt" data-k="trace"><b>צנרת באתר / סקיצה</b><span>אכייל, ואז משרטטים עם העט מעל התמונה</span></button></div></div>`);m.onclick=e=>{const b=e.target.closest('[data-k]');if(b){closeModal(m);res(b.dataset.k)}}});
@@ -5159,7 +5253,10 @@ const GEO_ARR={none:'בלי חץ',end:'חץ בסוף',start:'חץ בהתחלה',
 const WALL_MAT={concrete:['בטון','#9CA3AF','solid'],block:['בלוקים','#D1D5DB','hatch'],gypsum:['קיר גבס','#F7F7F5','gyp'],exist:['קיר קיים','#E5E7EB','none'],demo:['להריסה','#FEE2E2','cross'],glass:['זכוכית','#DBEAFE','none'],stone:['אבן','#D6C7A8','hatch2']};
 /* drainage channels: name, width (m), look */
 const CHAN_TYPES={aco:['תעלת ACO',.15,'grate'],slot:['תעלת חריץ (סלוט)',.06,'slot'],grate:['תעלת ניקוז עם רשת',.2,'grate'],conc:['תעלת בטון עם רשת',.3,'grate'],shower:['תעלת מקלחת',.07,'slot']};
-const GEO_MODES=[['poly','קו ישר'],['arc','קשת / עיקול'],['wall','קיר'],['arcwall','קיר מעוגל'],['rect','מלבן'],['square','ריבוע'],['circle','עיגול'],['arrow','חץ'],['chan','תעלת ניקוז']];
+const GEO_MODES=[['poly','קו ישר'],['arc','קשת / עיקול'],['wall','קיר'],['arcwall','קיר מעוגל'],['rect','מלבן'],['square','ריבוע'],['circle','עיגול'],['arrow','חץ'],['chan','תעלת ניקוז'],['leader','הערה עם חץ'],['area','מדידת שטח'],['cloud','ענן תיקון']];
+const polyArea=P=>{let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1]}return Math.abs(a)/2};
+const polyCenter=P=>{let a=0,x=0,y=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];const c=p[0]*q[1]-q[0]*p[1];a+=c;x+=(p[0]+q[0])*c;y+=(p[1]+q[1])*c}if(Math.abs(a)<1e-9){return [P.reduce((s,p)=>s+p[0],0)/P.length,P.reduce((s,p)=>s+p[1],0)/P.length]}return [x/(3*a),y/(3*a)]};
+const GEO_GROUPS=[['קווים',['poly','arc','arrow']],['קירות ותעלות',['wall','arcwall','chan']],['צורות',['rect','square','circle']],['סימון ומדידה',['leader','area','cloud']]];
 S.geoMode=S.geoMode||'poly';
 const geoDef=()=>Object.assign({color:'#1F2937',w:.35,dash:'solid',arrows:'none',thick:.2,mat:'block',fill:'',chan:'aco'},PREF.geoStyle||{});
 
@@ -5190,6 +5287,12 @@ function geoSVG(o,T,m,wpx,sel,hit,mn=.13,hw=4){const col=o.color||'#1F2937';cons
       if(isFinite(step))for(let t=step/2;t<l;t+=step){const c=[a[0]+ux*t,a[1]+uy*t];const p1=T([c[0]+nx,c[1]+ny]),p2=T([c[0]-nx,c[1]-ny]);bars+=`M${p1[0]} ${p1[1]}L${p2[0]} ${p2[1]}`}}
     const mid='M'+o.pts.map(T).map(p=>p.join(' ')).join('L');
     g+=halo(d)+`<path ${id} d="${d}" fill="${ct[2]==='slot'?'#E5E7EB':'#D1D5DB'}" stroke="${col}" stroke-width="${Math.max(mn,.3*m)}" stroke-linejoin="miter"/>`+(bars?`<path d="${bars}" stroke="#475569" stroke-width="${Math.max(mn*.7,.18*m)}"/>`:`<path d="${mid}" fill="none" stroke="#111827" stroke-width="${Math.max(mn,wd*.25*wpx)}"/>`)+hitP(d);void L;return g}
+  if(o.kind==='area'&&P.length>2){const d='M'+P.map(p=>p.join(' ')).join('L')+'Z';const c=polyCenter(o.pts);const C=T(c);const A=polyArea(o.pts);const fs=Math.max(mn*8,3*m);
+    return halo(d)+`<path ${id} d="${d}" fill="${o.fill||'#38BDF8'}" fill-opacity=".18" stroke="${o.color||'#0284C7'}" stroke-width="${sw}" stroke-dasharray="${3*m} ${1.5*m}"/><text x="${C[0]}" y="${C[1]}" font-size="${fs}" text-anchor="middle" fill="${o.color||'#0369A1'}" stroke="#fff" stroke-width="${fs*.18}" paint-order="stroke" font-weight="700" font-family="Heebo,sans-serif">${esc(o.name||'שטח')} ${A.toFixed(2)} מ"ר</text>`+hitP(d)}
+  if(o.kind==='cloud'&&P.length>2){const Q=P.concat([P[0]]);let per=0;for(let i=0;i+1<Q.length;i++)per+=Math.hypot(Q[i+1][0]-Q[i][0],Q[i+1][1]-Q[i][1]);const step=Math.max(per/36,1e-6);let d='M'+Q[0][0]+' '+Q[0][1];for(let i=0;i+1<Q.length;i++){const a=Q[i],b=Q[i+1];const L=Math.hypot(b[0]-a[0],b[1]-a[1]);const n=Math.max(1,Math.round(L/step));for(let k=1;k<=n;k++){const x=a[0]+(b[0]-a[0])*k/n,y=a[1]+(b[1]-a[1])*k/n;const rr=L/n/2;d+=`A${rr} ${rr} 0 0 1 ${x} ${y}`}}
+    return halo(d)+`<path ${id} d="${d}" fill="none" stroke="${col}" stroke-width="${Math.max(sw,.5*m)}" stroke-linejoin="round"/>`+hitP(d)}
+  if(o.kind==='leader'&&P.length>1){const a=P[0],b=P[P.length-1];const fs=Math.max(mn*8,3*m);const tw=String(o.text||'').length*fs*.55;const dir=b[0]>=a[0]?1:-1;const e2=[b[0]+dir*tw,b[1]];const d=`M${a[0]} ${a[1]}L${b[0]} ${b[1]}L${e2[0]} ${e2[1]}`;const az=Math.max(2.2*m,sw*3.2,mn*6);
+    return halo(d)+`<path ${id} d="${d}" fill="none" stroke="${col}" stroke-width="${sw}"/>`+arrowHead(b,a,az,col)+`<text x="${(b[0]+e2[0])/2}" y="${b[1]-fs*.35}" font-size="${fs}" text-anchor="middle" fill="${col}" font-family="Heebo,sans-serif" font-weight="600">${esc(o.text||'')}</text>`+hitP(d)}
   if(o.kind==='wall'){const poly=wallPoly(o.pts,o.thick||.2).map(T);if(poly.length<3)return '';const d='M'+poly.map(p=>p.join(' ')).join('L')+'Z';const pid='wp'+(++GEO_PID);const pat=wallPattern(pid,o.mat,m,o.color);const k=WALL_MAT[o.mat]||WALL_MAT.block;
     g+=halo(d)+(pat?`<defs>${pat}</defs>`:'')+`<path ${id} d="${d}" fill="${pat?`url(#${pid})`:(o.fill||k[1])}" stroke="${o.mat==='demo'?'#B91C1C':col}" stroke-width="${Math.max(mn,.35*m)}" ${o.mat==='demo'?`stroke-dasharray="${2*m} ${1*m}"`:''} stroke-linejoin="miter"/>`+hitP(d);return g}
   if(o.shape==='circle'){const c=P[0],r=Math.hypot(P[1][0]-c[0],P[1][1]-c[1]);const d=`M${c[0]-r} ${c[1]}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0`;
@@ -5202,7 +5305,7 @@ function geoSVG(o,T,m,wpx,sel,hit,mn=.13,hw=4){const col=o.color||'#1F2937';cons
 const geoLen=o=>o.shape==='circle'?2*Math.PI*D(o.pts[0],o.pts[1]):o.shape==='rect'?2*(Math.abs(o.pts[1][0]-o.pts[0][0])+Math.abs(o.pts[1][1]-o.pts[0][1])):polyLen(o.pts);
 
 /* ---------- symbols: an original set, drawn in a box of w×h (centre 0,0) ---------- */
-const SYM_CATS=[['plumb','אינסטלציה'],['elec','חשמל'],['furn','ריהוט'],['arch','דלתות, חלונות ומדרגות'],['sign','שלטים וסימנים']];
+const SYM_CATS=[['mine','שלי'],['plumb','אינסטלציה'],['elec','חשמל'],['furn','ריהוט'],['arch','דלתות, חלונות ומדרגות'],['sign','שלטים וסימנים']];
 /* r: real size [w,h] in metres (scales with the drawing) · p: paper size in mm (always the same on paper) · q: counted in the quantities */
 /* wheelchair sign (blue square, white figure), size d, at x,y */
 const ISA=(d,x,y)=>`<g transform="translate(${x} ${y})"><rect x="${-d/2}" y="${-d/2}" width="${d}" height="${d}" rx="${d*.12}" fill="#1D4ED8" stroke="none"/><circle cx="${-d*.05}" cy="${-d*.28}" r="${d*.08}" fill="#fff" stroke="none"/><path d="M${-d*.08} ${-d*.16}V${d*.04}H${d*.14}L${d*.24} ${d*.28}M${d*.1} ${-d*.02}A${d*.2} ${d*.2} 0 1 1 ${-d*.26} ${d*.06}" fill="none" stroke="#fff" stroke-width="${d*.07}" stroke-linecap="round"/></g>`;
@@ -5320,13 +5423,15 @@ function arcPts(a,b,c,n){const ax=a[0],ay=a[1],bx=b[0],by=b[1],cx=c[0],cy=c[1];c
 const isArcMode=()=>S.geoMode==='arc'||S.geoMode==='arcwall';
 function geoFinish(){if(!GEOP)return;const pts=GEOP.slice();GEOP=null;if(pts.length>1&&polyLen(pts)>.02){const st=geoDef();const o={id:uid(),t:'line',pts,color:st.color,w:st.w,dash:st.dash,arrows:S.geoMode==='wall'?'none':st.arrows};
     if(S.geoMode==='wall'||S.geoMode==='arcwall'){o.kind='wall';o.thick=st.thick;o.mat=st.mat;o.arrows='none'}
+    if(S.geoMode==='area'||S.geoMode==='cloud'){if(pts.length<3){renderStage();return}o.kind=S.geoMode;o.closed=true;o.arrows='none';if(D(pts[0],pts[pts.length-1])<.02)o.pts.pop();if(S.geoMode==='cloud')o.color=st.color==='#1F2937'?'#DC2626':st.color;else{o.fill='#38BDF8';o.name='שטח'}
+      mut(()=>objs().push(o));newCard(o.id);renderCard();renderStage();return}
     if(S.geoMode==='chan'){o.kind='chan';o.chan=st.chan||'aco';o.thick=(CHAN_TYPES[o.chan]||CHAN_TYPES.aco)[1];o.arrows='none';o.color='#334155'}const cl=pts.length>2&&D(pts[0],pts[pts.length-1])<.02;if(cl&&S.geoMode!=='wall'){o.closed=true;o.pts.pop()}
-    mut(()=>objs().push(o));S.sel=new Set([o.id]);cardFor=o.id;renderCard()}renderStage()}
+    mut(()=>objs().push(o));newCard(o.id);renderCard()}renderStage()}
 function geoDown(p,w,e){const sn=geoSnap(w);let q=sn?sn.p:w;snapMark=sn?sn.p:null;
   /* arc: start, end, then a point the curve passes through */
   if(isArcMode()){if(!GEOP){GEOP=[q];GEOP.arc=1;renderStage();return}if(GEOP.length===1){if(D(q,GEOP[0])<6/S.view.k)return;GEOP.push(q);renderStage();return}
     const pts=arcPts(GEOP[0],GEOP[1],q);GEOP.length=0;GEOP.push(...pts);geoFinish();return}
-  if(S.geoMode==='poly'||S.geoMode==='wall'||S.geoMode==='chan'){if(!GEOP){GEOP=[q];renderStage();return}if(!sn&&!e.shiftKey)q=geoOrtho(GEOP[GEOP.length-1],q);
+  if(['poly','wall','chan','area','cloud'].includes(S.geoMode)){if(!GEOP){GEOP=[q];renderStage();return}if(!sn&&!e.shiftKey)q=geoOrtho(GEOP[GEOP.length-1],q);
     if(D(q,GEOP[GEOP.length-1])<6/S.view.k){geoFinish();return}
     if(GEOP.length>2&&D(q,GEOP[0])<10/S.view.k){GEOP.push([GEOP[0][0],GEOP[0][1]]);geoFinish();return}
     GEOP.push(q);renderStage();return}
@@ -5337,26 +5442,27 @@ function geoMove(w,e){if(tmp&&tmp.k==='geo2'){const sn=geoSnap(w);let b=sn?sn.p:
   if(GEOP){const sn=geoSnap(w);GEOP.hover=sn?sn.p:(e.shiftKey?w:geoOrtho(GEOP[GEOP.length-1],w));snapMark=sn?sn.p:null;renderStage();return true}return false}
 function geoUp(){if(!tmp||tmp.k!=='geo2')return false;const o=tmp.o;tmp=null;if(D(o.pts[0],o.pts[1])*S.view.k<6){renderStage();return true}const st=geoDef();
   const ob={id:uid(),t:'line',pts:o.pts,shape:o.shape||undefined,color:st.color,w:st.w,dash:st.dash,arrows:o.shape?'none':(S.geoMode==='arrow'?(st.arrows==='none'?'end':st.arrows):st.arrows),fill:st.fill||''};
-  mut(()=>objs().push(ob));S.sel=new Set([ob.id]);cardFor=ob.id;renderStage();renderCard();return true}
+  if(S.geoMode==='leader'){ob.kind='leader';ob.arrows='none';delete ob.shape;promptModal('הערה','',{ph:'מה כתוב בהערה'}).then(tx=>{if(!tx)return;ob.text=tx;mut(()=>objs().push(ob));newCard(ob.id);renderStage();renderCard()});return true}
+  mut(()=>objs().push(ob));newCard(ob.id);renderStage();renderCard();return true}
 
 /* ---------- pbar: modes & quick style / symbol picker ---------- */
 function geoPbar(el){const st=geoDef();
-  el.innerHTML=`<span class="lbl" style="padding:0 6px">משרטטים</span>`+GEO_MODES.map(([k,n])=>`<button class="chip ${S.geoMode===k?'on':''}" data-gmode="${k}">${n}</button>`).join('')+
-    `<span class="lbl" style="padding:0 6px 0 12px">צבע</span>`+GEO_COLS.slice(0,7).map(c=>`<button class="sw ${st.color===c?'on':''}" data-gdef="color" data-v="${c}" style="background:${c};width:24px;height:24px;border-radius:7px;flex:none"></button>`).join('')+
+  const GM=Object.fromEntries(GEO_MODES);el.innerHTML=GEO_GROUPS.map(([g,ks])=>`<span class="lbl">${g}</span>`+ks.map(k=>`<button class="chip ${S.geoMode===k?'on':''}" data-gmode="${k}">${GM[k]}</button>`).join('')).join('')+
+    `<span class="lbl">צבע וסגנון</span>`+GEO_COLS.slice(0,7).map(c=>`<button class="sw ${st.color===c?'on':''}" data-gdef="color" data-v="${c}" style="background:${c};width:24px;height:24px;border-radius:7px;flex:none"></button>`).join('')+
     (S.geoMode==='chan'?`<select class="f" data-gdefsel="chan" style="width:auto;min-height:36px">${Object.entries(CHAN_TYPES).map(([k,v])=>`<option value="${k}" ${(st.chan||'aco')===k?'selected':''}>${v[0]} · ${Math.round(v[1]*100)} ס"מ</option>`).join('')}</select>`:'')+
     (S.geoMode==='wall'||S.geoMode==='arcwall'?`<select class="f" data-gdefsel="mat" style="width:auto;min-height:36px">${Object.entries(WALL_MAT).map(([k,v])=>`<option value="${k}" ${st.mat===k?'selected':''}>${v[0]}</option>`).join('')}</select><select class="f" data-gdefsel="thick" style="width:auto;min-height:36px">${[.07,.1,.15,.2,.25,.3,.4].map(t=>`<option value="${t}" ${+st.thick===t?'selected':''}>עובי ${t*100} ס"מ</option>`).join('')}</select>`
      :`<select class="f" data-gdefsel="dash" style="width:auto;min-height:36px">${Object.entries(GEO_DASH).map(([k,v])=>`<option value="${k}" ${st.dash===k?'selected':''}>${v[0]}</option>`).join('')}</select><select class="f" data-gdefsel="w" style="width:auto;min-height:36px">${GEO_W.map(v=>`<option value="${v}" ${+st.w===v?'selected':''}>עובי ${v} מ"מ</option>`).join('')}</select>`)}
 S.symCat=S.symCat||'plumb';S.symId=S.symId||'sink';
-function symPbar(el){const q=(S.symQ||'').trim();const list=Object.entries(SYMS).filter(([k,s])=>q?s.n.includes(q):s.c===S.symCat);
-  el.innerHTML=`<input class="f" id="symQ" placeholder="חיפוש סמל…" value="${esc(S.symQ||'')}" style="width:130px;min-height:36px;flex:none">`+SYM_CATS.map(([k,n])=>`<button class="chip ${!q&&S.symCat===k?'on':''}" data-symcat="${k}">${n}</button>`).join('')+
-    `<span style="width:1px;align-self:stretch;background:var(--line);margin:0 4px;flex:none"></span><button class="chip ${S.symView!=='side'?'on':''}" data-symview="top">מבט על</button><button class="chip ${S.symView==='side'?'on':''}" data-symview="side">מבט צד</button><span style="width:1px;align-self:stretch;background:var(--line);margin:0 4px;flex:none"></span>`+list.map(([k,s])=>`<button class="chip ${S.symId===k?'on':''}" data-symid="${k}" title="${s.n}${s.q?' · נספר בכתב הכמויות':''}">${symIconSVG(k)}${esc(s.n)}</button>`).join('')||'<span class="lbl">לא נמצא</span>'}
+function symPbar(el){const q=(S.symQ||'').trim();const list=Object.entries(SYMS).filter(([k,s])=>q?s.c!=='mine-del'&&heMatch(s.n,q):s.c===S.symCat);
+  el.innerHTML=`<input class="f" id="symQ" placeholder="חיפוש פריט…" value="${esc(S.symQ||'')}" style="width:130px;min-height:36px;flex:none"><span class="lbl">קטגוריה</span>`+SYM_CATS.map(([k,n])=>`<button class="chip ${!q&&S.symCat===k?'on':''}" data-symcat="${k}">${n}</button>`).join('')+
+    `<span class="lbl">מבט</span><button class="chip ${S.symView!=='side'?'on':''}" data-symview="top">מבט על</button><button class="chip ${S.symView==='side'?'on':''}" data-symview="side">מבט צד</button><span style="width:1px;align-self:stretch;background:var(--line);margin:0 4px;flex:none"></span><span class="lbl">פריטים</span>`+(!q&&S.symCat==='mine'?`<button class="chip" data-a="libimg" style="border-style:dashed">+ פריט מתמונה</button><button class="chip" data-a="libmanage">ניהול הספרייה שלי</button><span class="lbl" style="font-weight:400">עוד דרך: בוחרים קווים בשרטוט או בתוכנית DWG / PDF ← "שמירה לספרייה"</span>`:'')+list.map(([k,s])=>`<button class="chip ${S.symId===k?'on':''}" data-symid="${k}" title="${s.n}${s.q?' · נספר בכתב הכמויות':''}">${symIconSVG(k)}${esc(s.n)}</button>`).join('')||'<span class="lbl">לא נמצא</span>'}
 document.addEventListener('input',e=>{if(e.target.id==='symQ'){S.symQ=e.target.value;const el=$('#pbar');const pos=e.target.selectionStart;symPbar(el);const i=$('#symQ');if(i){i.focus();i.setSelectionRange(pos,pos)}}});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-gmode],[data-gdef],[data-symcat],[data-symid],[data-symview]');if(!t||!$('#pbar')||!$('#pbar').contains(t))return;
   if(t.dataset.symview){S.symView=t.dataset.symview;renderPbar();return}
-  if(t.dataset.gmode){S.geoMode=t.dataset.gmode;GEOP=null;tmp=null;renderPbar();hint(geoHint());renderStage()}
+  if(t.dataset.gmode){S.geoMode=t.dataset.gmode;GEOP=null;tmp=null;S.tpOpen=false;renderPbar();hint(geoHint());renderStage()}
   else if(t.dataset.gdef){PREF.geoStyle={...(PREF.geoStyle||{}),[t.dataset.gdef]:t.dataset.v};savePref();renderPbar()}
   else if(t.dataset.symcat){S.symCat=t.dataset.symcat;S.symQ='';renderPbar()}
-  else if(t.dataset.symid){S.symId=t.dataset.symid;renderPbar();hint('לוחצים על המקום בשרטוט · אחר כך אפשר לסובב, להפוך ולשנות גודל')}});
+  else if(t.dataset.symid){S.symId=t.dataset.symid;S.tpOpen=false;renderPbar();hint('לוחצים על המקום בשרטוט · אחר כך אפשר לסובב, להפוך ולשנות גודל')}});
 document.addEventListener('change',e=>{const t=e.target.closest('[data-gdefsel]');if(!t)return;const k=t.dataset.gdefsel;const v=['w','thick'].includes(k)?+t.value:t.value;PREF.geoStyle={...(PREF.geoStyle||{}),[k]:v};savePref()});
 const geoHint=()=>S.geoMode==='chan'?'לוחצים נקודה-נקודה לאורך התעלה · לחיצה שוב על הנקודה האחרונה מסיימת':isArcMode()?'קשת: לוחצים נקודת התחלה, נקודת סיום, ואז נקודה שהעיקול עובר דרכה':S.geoMode==='square'?'גוררים – הצלעות תמיד שוות':S.geoMode==='poly'||S.geoMode==='wall'?'לוחצים נקודה-נקודה · לחיצה שוב על הנקודה האחרונה (או Enter / מקש ימני) מסיימת · Shift = בלי יישור':'לוחצים וגוררים';
 
@@ -5368,6 +5474,10 @@ function geoCard(o){if(S.geoCardFor!==o.id){S.geoCardFor=o.id;S.geoCardAt=Date.n
     <div class="row"><button class="btn sm grow" data-gact="rot-">↺ 15°</button><button class="btn sm grow" data-gact="rot+">↻ 15°</button><button class="btn sm grow" data-gact="rot90">90°</button><button class="btn sm grow" data-gact="mir">⇋ היפוך</button></div>
     <label class="vsl"><span>גודל</span><input type="range" data-grange="sc" min=".3" max="4" step=".05" value="${o.sc||1}"><b>×${(o.sc||1).toFixed(2)}</b></label>
     <div class="kv"><small>זווית (מעלות)</small><input data-gnum="rot" inputmode="decimal" value="${+(o.rot||0).toFixed(1)}"></div>${colors}`}
+  if(o.kind==='area'){const A=polyArea(o.pts);return `<b style="font-size:16px">${esc(o.name||'שטח')} · ${A.toFixed(2)} מ"ר</b><div class="kv"><small>שם (למשל: ריצוף, איטום)</small><input data-gtext="name" value="${esc(o.name||'')}"></div>
+    <div class="chips"><button class="chip ${o.q?'on':''}" data-gset="q" data-v="${o.q?'':'1'}">${o.q?'✓ נספר בכתב הכמויות (מ"ר)':'לספור בכתב הכמויות (מ"ר)'}</button></div>${colors}`}
+  if(o.kind==='cloud')return `<b style="font-size:16px">ענן תיקון</b><div style="font-size:12px;color:var(--muted)">מסמן אזור ששונה בשרטוט · לא נספר בכתב הכמויות</div>${colors}`;
+  if(o.kind==='leader')return `<b style="font-size:16px">הערה עם חץ</b><div class="kv"><small>הטקסט</small><input data-gtext="text" value="${esc(o.text||'')}"></div>${colors}`;
   if(o.kind==='chan'){const len=geoLen(o);return `<b style="font-size:16px">${esc((CHAN_TYPES[o.chan]||CHAN_TYPES.aco)[0])} · ${fmtM(len)} מ'</b><div style="font-size:12px;color:var(--muted)">נספר בכתב הכמויות במטרים</div><div class="k2"><div class="kv"><small>סוג</small><select data-gsel="chan" style="border:0;background:transparent;font-size:15px;font-weight:700;width:100%">${Object.entries(CHAN_TYPES).map(([k,v])=>`<option value="${k}" ${o.chan===k?'selected':''}>${v[0]}</option>`).join('')}</select></div><div class="kv"><small>רוחב (ס"מ)</small><input data-gnum="thick" data-mul="100" inputmode="decimal" value="${Math.round((o.thick||.15)*1000)/10}"></div></div>`}
   const wall=o.kind==='wall';const len=geoLen(o);
   return `<b style="font-size:16px">${wall?'קיר':o.shape==='rect'?'מלבן':o.shape==='circle'?'עיגול':o.arrows&&o.arrows!=='none'?'חץ':'קו'} · ${fmtM(len)} מ'</b>
@@ -5379,6 +5489,7 @@ function geoCard(o){if(S.geoCardFor!==o.id){S.geoCardFor=o.id;S.geoCardAt=Date.n
     ${colors}${o.pts.length===2&&!o.shape?`<div class="kv"><small>אורך (מ')</small><input data-glen inputmode="decimal" value="${fmtM(len)}"></div>`:''}
     ${!o.shape&&!wall?`<div class="kv"><small>להפוך לצינור (נכנס לכתב הכמויות)</small><select data-g2pipe style="border:0;background:transparent;font-size:15px;font-weight:700;width:100%"><option value="">בחירת סוג וקוטר…</option>${lib().pipes.map(p=>`<option value="${p.id}">${esc((p.mat?p.mat+' ':'')+(p.dia?diaTxt(p.dia):p.name))}</option>`).join('')}</select></div>`:''}`}
 function geoSet(o,k,v){mut(()=>{if(k==='chan'){o.chan=v;o.thick=(CHAN_TYPES[v]||CHAN_TYPES.aco)[1];return}if(k==='kind'){if(v==='wall'){o.kind='wall';o.thick=o.thick||geoDef().thick;o.mat=o.mat||geoDef().mat;delete o.shape;if(o.shape==='rect'){}}else delete o.kind}else o[k]=v});PAGE_C=null;renderStage();renderCard()}
+document.addEventListener('change',e=>{const t=e.target.closest('#card [data-gtext]');if(!t)return;const o=cardFor&&byId(cardFor);if(!o)return;geoSet(o,t.dataset.gtext,t.value.trim());renderCard()});
 document.addEventListener('click',e=>{const t=e.target.closest('#card [data-gset],#card [data-gact]');if(!t||Date.now()-(S.geoCardAt||0)<450)return;const o=cardFor&&byId(cardFor);if(!o)return;
   if(t.dataset.gset){let v=t.dataset.v;geoSet(o,t.dataset.gset,v);return}
   const a=t.dataset.gact;mut(()=>{if(a==='rot+')o.rot=((o.rot||0)+15)%360;if(a==='rot-')o.rot=((o.rot||0)-15+360)%360;if(a==='rot90')o.rot=((o.rot||0)+90)%360;if(a==='mir')o.mir=!o.mir});renderStage();renderCard()});
@@ -5395,12 +5506,15 @@ document.addEventListener('input',e=>{const t=e.target.closest('#card [data-gran
 function geoSheet(OBJ,X,Y,s,N){let g='';GEO_PID=1000;const T=p=>[X(p[0]),Y(p[1])];for(const o of OBJ){if(o.t==='line')g+=geoSVG(o,T,1,s,false,false);else if(o.t==='sym')g+=symSVG(o,T,s,N,1,false,false)}return g}
 
 /* ---------- quantities: plumbing fixtures from the symbol library are counted ---------- */
+/* areas marked to be counted: square metres by name */
+function areaRows(d){const m=new Map();for(const o of d.objects){if(o.t!=='line'||o.kind!=='area'||!o.q)continue;const k=(o.name||'שטח').trim();const r=m.get(k)||{a:0,n:0};r.a+=polyArea(o.pts);r.n++;m.set(k,r)}
+  return [...m].map(([k,r])=>({key:'a:'+k,qty:r.a,count:r.n,desc:k,mat:'',dia:'',section:(d.symSec&&d.symSec['a:'+k])||'',unit:'m2',color:'#0284C7',kind:'item',ref:null}))}
 function chanRows(d){const m=new Map();for(const o of d.objects){if(o.t!=='line'||o.kind!=='chan')continue;const w=Math.round((o.thick||.15)*100);const k=(o.chan||'aco')+':'+w;const r=m.get(k)||{len:0,n:0,t:o.chan||'aco',w};r.len+=geoLen(o);r.n++;m.set(k,r)}
   return [...m].map(([k,r])=>({key:'c:'+k,qty:r.len,count:r.n,desc:(CHAN_TYPES[r.t]||CHAN_TYPES.aco)[0],mat:'',dia:r.w+' ס"מ',section:(d.symSec&&d.symSec['c:'+k])||'',unit:'m',color:'#334155',kind:'item',ref:null}))}
 function wallRows(d){const m=new Map();for(const o of d.objects){if(o.t!=='line'||o.kind!=='wall'||o.mat==='exist')continue;const k=o.mat||'block';const r=m.get(k)||{len:0,n:0,th:new Set()};r.len+=geoLen(o);r.n++;r.th.add(Math.round((o.thick||.2)*100));m.set(k,r)}
   return [...m].map(([k,r])=>({key:'w:'+k,qty:r.len,count:r.n,desc:(WALL_MAT[k]||WALL_MAT.block)[0]+(k==='demo'?'':' '+[...r.th].sort((a,b)=>a-b).join('/')+' ס"מ'),mat:'',dia:'',section:(d.symSec&&d.symSec['w:'+k])||'',unit:'m',color:'#8B7355',kind:'item',ref:null}))}
 function symRows(d){const m=new Map();for(const o of d.objects){if(o.t!=='sym')continue;const s=SYMS[o.sid];if(!s||!s.q)continue;m.set(o.sid,(m.get(o.sid)||0)+1)}
-  return [...m].map(([k,n])=>({key:'s:'+k,qty:n,count:n,desc:SYMS[k].n,mat:'',dia:'',section:(d.symSec&&d.symSec[k])||'',unit:'יח\'',color:'#475569',kind:'item',ref:null}))}
+  return [...m].map(([k,n])=>({key:'s:'+k,qty:n,count:n,desc:SYMS[k].n,mat:'',dia:'',section:(d.symSec&&d.symSec[k])||'',unit:'u',color:'#475569',kind:'item',ref:null}))}
 
 /* =====================================================================
    LIVE DWG: the background is drawn from the file's own lines, layer by layer
@@ -5422,19 +5536,19 @@ async function cadLoad(){const d=S.drawing;CADV.c=null;if(!d||!d.plan||!d.plan.c
 /* deleted lines: runs [start,len] kept in the drawing (small even for big areas) */
 function cadApplyDel(){const c=CADV.c;if(!c)return;const n=c.segs.length/4;
   /* lines moved to another layer: runs [start,len,layer] over the file's own layers */
-  if(!CADV.lix0||CADV.lix0.length!==c.lix.length)CADV.lix0=c.lix.slice();c.lix.set(CADV.lix0);for(const [s0,l,L] of (cadState().mv||[]))c.lix.fill(L,s0,Math.min(n,s0+l));const f=new Uint8Array(n);for(const [s,l] of (cadState().del||[]))f.fill(1,s,Math.min(n,s+l));CADV.del=f}
+  if(!CADV.lix0||CADV.lix0.length!==c.lix.length)CADV.lix0=c.lix.slice();c.lix.set(CADV.lix0);for(const [s0,l,L] of (cadState().mv||[]))c.lix.fill(L,s0,Math.min(n,s0+l));const f=new Uint8Array(n);for(const [s,l] of (cadState().del||[]))f.fill(1,s,Math.min(n,s+l));CADV.del=f;CADV.delF=new Set(cadState().delF||[])}
 function cadRuns(ids){ids=[...new Set(ids)].sort((a,b)=>a-b);const r=[];for(const i of ids){const L=r[r.length-1];if(L&&L[0]+L[1]===i)L[1]++;else r.push([i,1])}return r}
 function cadMergeDel(ids){const d=S.drawing;d.cad=d.cad||{};const all=[];for(const [s,l] of (d.cad.del||[]))for(let i=s;i<s+l;i++)all.push(i);d.cad.del=cadRuns(all.concat(ids))}
 const cadHidden=i=>layHidden('cad:'+i);
 function cadSig(){const d=S.drawing;return JSON.stringify([d.cad||{},Object.entries(d.layers||{}).filter(([k])=>k.startsWith('cad:'))])}
 /* draw (a window of) the background into ctx. tf: plan pt → px (sc, ox, oy) */
 function cadDraw(x,tf,win,opt={}){const c=CADV.c;if(!c)return;const P=c.segs,ci=c.cix,li=c.lix,pal=c.pal||[];const del=CADV.del;const st=cadState().lay||{};const {sc,ox,oy}=tf;
-  const groups=new Map();const WD=c.wid;const keyOf=j=>{const L=li?li[j]:0;if(cadHidden(L))return null;const o=st[L]||{};const wv=WD&&WD[j]?Math.round(WD[j]*sc*2)/2:0;return (o.col||pal[ci?ci[j]:0]||'#333')+'|'+(o.dash||'')+'|'+wv};
+  const groups=new Map();const WD=c.wid;const keyOf=j=>{const L=li?li[j]:0;if(cadHidden(L))return null;const o=st[L]||{};const wv=WD&&WD[j]?Math.round(WD[j]*sc*2)/2:0;return (o.col||String(pal[ci?ci[j]:0]||'#333').replace('fill:',''))+'|'+(o.dash||'')+'|'+wv};
   /* filled areas (hatches) first, under the lines */
-  if(c.fills&&c.fills.length){const W=win;for(let i=0;i<c.fills.length;i++){const f=c.fills[i];if(cadHidden(CADV.fli[i]))continue;const lo=f.loops[0];if(!lo||!lo.length)continue;
+  if(c.fills&&c.fills.length){const W=win;const dF=CADV.delF;for(let i=0;i<c.fills.length;i++){const f=c.fills[i];if(cadHidden(CADV.fli[i])||(dF&&dF.has(i)))continue;const lo=f.loops[0];if(!lo||!lo.length)continue;
       if(W){let bx0=1e18,by0=1e18,bx1=-1e18,by1=-1e18;for(const q of lo){if(q[0]<bx0)bx0=q[0];if(q[0]>bx1)bx1=q[0];if(q[1]<by0)by0=q[1];if(q[1]>by1)by1=q[1]}if(bx1<W[0]||bx0>W[2]||by1<W[1]||by0>W[3])continue}
       const p=new Path2D();for(const lp of f.loops){p.moveTo(lp[0][0]*sc+ox,lp[0][1]*sc+oy);for(let k=1;k<lp.length;k++)p.lineTo(lp[k][0]*sc+ox,lp[k][1]*sc+oy);p.closePath()}
-      const lc=(st[CADV.fli[i]]||{}).col;x.globalAlpha=f.solid?.85:.16;x.fillStyle=lc||(/^#?f{3,6}$/i.test(f.col||'')?'#999':f.col||'#999');x.fill(p,'evenodd')}x.globalAlpha=1}
+      const lc=(st[CADV.fli[i]]||{}).col;x.globalAlpha=f.glyph?1:f.solid?.85:.16;x.fillStyle=lc||(/^#?f{3,6}$/i.test(f.col||'')?'#999':f.col||'#999');x.fill(p,'evenodd')}x.globalAlpha=1}
   x.lineCap='round';x.lineWidth=opt.lw||1;
   const strokeG=(k,p)=>{const [col,dash,wv]=k.split('|');x.lineWidth=Math.max(opt.lw||1,+wv||0);x.strokeStyle=/^#?f{3,6}$/i.test(col)?'#888':col;const da=dash&&GEO_DASH[dash]&&GEO_DASH[dash][1];x.setLineDash(da?da.map(v=>v*(opt.mmPx||4)):[]);x.stroke(p.p)};
   /* stroke in chunks: a single path with millions of lines uses a lot of memory */
@@ -5458,11 +5572,15 @@ function cadDraw(x,tf,win,opt={}){const c=CADV.c;if(!c)return;const P=c.segs,ci=
       const dx=t.al==='center'?-w/2:t.al==='right'?-w:0;const dy=t.bl==='top'?0:t.bl==='middle'?-h/2:-fs*.8;const r=t.rot||0,ca=Math.cos(r),sa=Math.sin(r);
       if(opt.collide){const cs2=[[dx,dy],[dx+w,dy],[dx,dy+h],[dx+w,dy+h]].map(([u,v])=>[cx+u*ca-v*sa,cy+u*sa+v*ca]);const b=[Math.min(...cs2.map(q=>q[0])),Math.min(...cs2.map(q=>q[1])),Math.max(...cs2.map(q=>q[0])),Math.max(...cs2.map(q=>q[1]))];if(hit(b))continue;placed.push(b)}
       const L=CADV.tli[i];const lc=(st[L]||{}).col;x.save();x.translate(cx,cy);x.rotate(r);x.fillStyle=lc||(t.col&&!/^#?f{3,6}$/i.test(t.col)?t.col:'#222');x.textAlign='left';x.direction='ltr';lines.forEach((l,k)=>x.fillText(l,dx,dy+fs*.8+k*fs*1.19));x.restore()}}}
+/* a live PDF: the markings drawn on it in a PDF app (marker, pen, lines, boxes) are shown on top */
+function cadMarks(x,tf){const pl=S.drawing&&S.drawing.plan;if(!pl||!pl.pdfLive||!PL.data)return;const {sc,ox,oy}=tf;x.save();x.lineCap='round';x.lineJoin='round';
+  for(const m of PL.data.marks||[]){if(!m.pts||m.pts.length<2||String(m.id||'').startsWith('fal'))continue;const w=Math.max(1,(m.w||1)*sc);x.globalAlpha=(m.w||1)>=4?.45:1;x.strokeStyle=m.color||'#e11d48';x.lineWidth=w;x.beginPath();x.moveTo(m.pts[0][0]*sc+ox,m.pts[0][1]*sc+oy);for(let i=1;i<m.pts.length;i++)x.lineTo(m.pts[i][0]*sc+ox,m.pts[i][1]*sc+oy);x.stroke()}
+  x.restore()}
 /* editor overview + sharp rendering from the file itself */
 function cadOverview(){const c=CADV.c;if(!c||!PL.vp)return;const k=PL.overK||1;const cv=PL.over&&PL.over.getContext?PL.over:document.createElement('canvas');cv.width=Math.floor(PL.vp.width*k);cv.height=Math.floor(PL.vp.height*k);
-  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);cadDraw(x,{sc:k,ox:0,oy:0},null,{lw:1});PL.over=cv;PL.sharp=null;CADV.sig=cadSig()}
+  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);cadDraw(x,{sc:k,ox:0,oy:0},null,{lw:1});cadMarks(x,{sc:k,ox:0,oy:0});PL.over=cv;PL.sharp=null;CADV.sig=cadSig()}
 function cadSharp(canvas,s,ox,oy){const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);   /* covers the blurred overview underneath */
-  const win=[(-ox)/s,(-oy)/s,(c.width-ox)/s,(c.height-oy)/s];cadDraw(x,{sc:s,ox,oy},win,{lw:Math.max(1,(window.devicePixelRatio||1)*.9)});PL.sharp={c,s,ox,oy};renderStage(true)}
+  const win=[(-ox)/s,(-oy)/s,(c.width-ox)/s,(c.height-oy)/s];cadDraw(x,{sc:s,ox,oy},win,{lw:Math.max(1,(window.devicePixelRatio||1)*.9)});cadMarks(x,{sc:s,ox,oy});PL.sharp={c,s,ox,oy};renderStage(true)}
 function cadRefresh(){if(!CADV.c)return;cadApplyDel();cadOverview();renderStage()}
 _onChanged.push(()=>{if(CADV.c&&cadSig()!==CADV.sig){cadApplyDel();cadOverview()}});
 /* nearest background line / text / block under a point (world metres) */
@@ -5472,17 +5590,19 @@ function cadHit(w,tolPx){const c=CADV.c;if(!c||layHidden('plan'))return null;con
     const u=(p[0]-t.x)*ca+(p[1]-t.y)*sa,v=-(p[0]-t.x)*sa+(p[1]-t.y)*ca;const u0=t.al==='center'?-L/2:t.al==='right'?-L:0;if(u>=u0-tol&&u<=u0+L+tol&&v>=-t.h*1.2-tol&&v<=t.h*.4+tol)return {k:'txt',i,lay:CADV.tli[i]}}
   const {cs,GW,cnt,idx}=CADV;const P=c.segs;let best=null,bd2=tol;const a0=Math.floor((p[0]-tol)/cs),a1=Math.floor((p[0]+tol)/cs),b0=Math.floor((p[1]-tol)/cs),b1=Math.floor((p[1]+tol)/cs);
   for(let b=Math.max(0,b0);b<=b1&&b<CADV.GH;b++)for(let a=Math.max(0,a0);a<=a1&&a<GW;a++){const cc=a+b*GW;for(let t=cnt[cc];t<cnt[cc+1];t++){const j=idx[t];if(CADV.del[j]||cadHidden(c.lix[j]))continue;const q=projSeg(p,[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]);const d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<bd2){bd2=d;best=j}}}
+  for(const j of CADV.long||[]){if(CADV.del[j]||cadHidden(c.lix[j]))continue;const q=projSeg(p,[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]);const d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<bd2){bd2=d;best=j}}
   return best!=null?{k:'seg',i:best,lay:c.lix[best]}:null}
 function cadNearPt(w,tolW){const c=CADV.c;if(!c)return null;const kM=planK(S.drawing.plan);const p=[w[0]/kM,w[1]/kM],tol=tolW/kM;const {cs,GW,cnt,idx}=CADV;const P=c.segs;let best=null,bd=tol;
   const a=Math.floor(p[0]/cs),b=Math.floor(p[1]/cs);for(let y=b-1;y<=b+1;y++)for(let x=a-1;x<=a+1;x++){if(x<0||y<0||x>=GW||y>=CADV.GH)continue;const cc=x+y*GW;for(let t=cnt[cc];t<cnt[cc+1];t++){const j=idx[t];if(CADV.del[j]||cadHidden(c.lix[j]))continue;
-    for(const e of [[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]]){const d=Math.hypot(e[0]-p[0],e[1]-p[1]);if(d<bd){bd=d;best=e}}}}return best?[best[0]*kM,best[1]*kM]:null}
+    for(const e of [[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]]){const d=Math.hypot(e[0]-p[0],e[1]-p[1]);if(d<bd){bd=d;best=e}}}}for(const j of CADV.long||[]){if(CADV.del[j]||cadHidden(c.lix[j]))continue;for(const e of [[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]]){const d=Math.hypot(e[0]-p[0],e[1]-p[1]);if(d<bd){bd=d;best=e}}}return best?[best[0]*kM,best[1]*kM]:null}
 /* the whole drawn object a line belongs to: lines of the same layer joined end to end */
 function cadChain(j0){const c=CADV.c,P=c.segs,L=c.lix[j0];const out=new Set([j0]);const q=[j0];const eps=1e-3*Math.max(1,CADV.cs);const {cs,GW,cnt,idx}=CADV;
   while(q.length&&out.size<4000){const j=q.pop();for(const e of [[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]]){const a=Math.floor(e[0]/cs),b=Math.floor(e[1]/cs);if(a<0||b<0||a>=GW||b>=CADV.GH)continue;const cc=a+b*GW;
-    for(let t=cnt[cc];t<cnt[cc+1];t++){const k=idx[t];if(out.has(k)||c.lix[k]!==L||CADV.del[k])continue;if(Math.hypot(P[k*4]-e[0],P[k*4+1]-e[1])<eps||Math.hypot(P[k*4+2]-e[0],P[k*4+3]-e[1])<eps){out.add(k);q.push(k)}}}}
+    for(let t=cnt[cc];t<cnt[cc+1];t++){const k=idx[t];if(out.has(k)||c.lix[k]!==L||CADV.del[k])continue;if(Math.hypot(P[k*4]-e[0],P[k*4+1]-e[1])<eps||Math.hypot(P[k*4+2]-e[0],P[k*4+3]-e[1])<eps){out.add(k);q.push(k)}}
+      for(const k of CADV.long||[]){if(out.has(k)||c.lix[k]!==L||CADV.del[k])continue;if(Math.hypot(P[k*4]-e[0],P[k*4+1]-e[1])<eps||Math.hypot(P[k*4+2]-e[0],P[k*4+3]-e[1])<eps){out.add(k);q.push(k)}}}}
   return [...out]}
 /* background lines → our own editable lines (one polyline per chain) */
-function cadToLines(ids){const c=CADV.c,P=c.segs,kM=planK(S.drawing.plan);const L=c.lix[ids[0]];const st=cadLayOf(L);const col=st.col||(c.pal||[])[c.cix?c.cix[ids[0]]:0]||'#1F2937';
+function cadToLines(ids){if(!ids||!ids.length)return [];const c=CADV.c,P=c.segs,kM=planK(S.drawing.plan);const L=c.lix[ids[0]];const st=cadLayOf(L);if(!ids.length)return [];const col=st.col||String((c.pal||[])[c.cix?c.cix[ids[0]]:0]||'#1F2937').replace('fill:','');
   const segs=ids.map(j=>[[P[j*4]*kM,P[j*4+1]*kM],[P[j*4+2]*kM,P[j*4+3]*kM]]);const used=new Set();const out=[];const eq=(a,b)=>D(a,b)<1e-4;
   for(let i=0;i<segs.length;i++){if(used.has(i))continue;used.add(i);let pts=[segs[i][0],segs[i][1]];let grew=true;while(grew){grew=false;for(let k=0;k<segs.length;k++){if(used.has(k))continue;const [a,b]=segs[k];const E=pts[pts.length-1],F=pts[0];
       if(eq(a,E)){pts.push(b)}else if(eq(b,E)){pts.push(a)}else if(eq(b,F)){pts.unshift(a)}else if(eq(a,F)){pts.unshift(b)}else continue;used.add(k);grew=true}}
@@ -5499,7 +5619,9 @@ function cadCard(){const host=$('#cardHost');const h=CADFOR;const c=CADV.c;if(!h
   host.innerHTML=`<div class="card" id="card"><div class="row" style="justify-content:space-between"><b style="font-size:16px">${what}</b><button class="btn sm danger" data-cad="del">${ic('trash')}מחיקה</button></div>
     <div style="font-size:13px;background:var(--bg);border-radius:10px;padding:7px 10px">שכבה: <b dir="ltr">${esc(nm)}</b></div>${body}
     ${h.k==='seg'?`<div class="kv"><small>להגדיר את הקו הזה כצינור (נכנס לכתב הכמויות)</small><select id="cadPipe" style="border:0;background:transparent;font-size:15px;font-weight:700;width:100%"><option value="">בחירת סוג וקוטר…</option>${lib().pipes.map(p=>`<option value="${p.id}">${esc((p.mat?p.mat+' ':'')+(p.dia?diaTxt(p.dia):p.name))}</option>`).join('')}</select></div>
-      <div class="kv"><small>להעביר לשכבה אחרת</small><select id="cadMv" style="border:0;background:transparent;font-size:14px;width:100%" dir="ltr"><option value="">בחירת שכבה…</option>${(c.names||[]).map((n2,i)=>i===h.lay?'':`<option value="${i}">${esc(n2)}</option>`).join('')}</select></div>`:''}
+      <div class="kv"><small>להגדיר כאביזר / שוחה במקום הזה (נכנס לכתב הכמויות)</small><select id="cadItem" style="border:0;background:transparent;font-size:15px;font-weight:700;width:100%"><option value="">בחירת אביזר…</option>${lib().items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select></div>
+      <div class="kv"><small>להעביר לשכבה שלי (הופך לקו שלנו)</small><select id="cadUl" style="border:0;background:transparent;font-size:14px;width:100%"><option value="">בחירת שכבה…</option>${ulList().map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('')}<option value="+">+ שכבה חדשה…</option></select></div>
+      <div class="kv"><small>להעביר לשכבה אחרת בקובץ ה-${CADNAME()}</small><select id="cadMv" style="border:0;background:transparent;font-size:14px;width:100%" dir="ltr"><option value="">בחירת שכבה…</option>${(c.names||[]).map((n2,i)=>i===h.lay?'':`<option value="${i}">${esc(n2)}</option>`).join('')}</select></div>`:''}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${h.k==='seg'?`<button class="btn sm" style="grid-column:1/-1" data-cad="edit">${ic('pen')}להפוך לקו שלנו – צבע, עובי, קיר, חצים</button>`:''}<button class="btn sm" data-cad="hide">${ic('eye')}הסתרת השכבה</button><button class="btn sm" data-cad="dellay">מחיקת השכבה</button></div>
     <div class="lbl">צבע לכל השכבה</div><div class="row vsw"><button class="sw ${!st.col?'on':''}" data-cadcol="" style="background:linear-gradient(135deg,#fff 45%,#999 55%)" title="מקורי"></button>${GEO_COLS.map(cc=>`<button class="sw ${st.col===cc?'on':''}" data-cadcol="${cc}" style="background:${cc}"></button>`).join('')}</div>
     <div class="kv"><small>סוג קו לכל השכבה</small><select id="cadDash" style="border:0;background:transparent;font-size:15px;font-weight:700;width:100%"><option value="">מקורי</option>${Object.entries(GEO_DASH).map(([k,v])=>`<option value="${k}" ${st.dash===k?'selected':''}>${v[0]}</option>`).join('')}</select></div>
@@ -5517,10 +5639,11 @@ document.addEventListener('click',async e=>{const t=e.target.closest('#card [dat
     const ids=[];for(let j=0;j<c.lix.length;j++)if(c.lix[j]===L)ids.push(j);cadMut(cd=>{cadMergeDel(ids);cd.delT=[...new Set([...(cd.delT||[]),...[...CADV.tli].map((l,i)=>l===L?i:-1).filter(i=>i>=0)])]});CADFOR=null;$('#cardHost').innerHTML='';return}
   if(a==='edit'){const ids=cadChain(h.i);const lines=cadToLines(ids);pushUndo();d.cad=d.cad||{};cadMergeDel(ids);objs().push(...lines);changed();scheduleSave();CADFOR=null;S.sel=new Set(lines.map(o=>o.id));cardFor=lines.length===1?lines[0].id:null;setTool('select');renderStage();renderCard();toast(lines.length>1?`${lines.length} קווים לעריכה`:'הקו מוכן לעריכה');return}
   if(a==='pipes'){CADFOR=null;$('#cardHost').innerHTML='';layersModal()}});
-document.addEventListener('change',e=>{if(!CADFOR)return;const h=CADFOR;
+document.addEventListener('change',async e=>{if(!CADFOR)return;const h=CADFOR;
   if(e.target.id==='cadDash'){const v=e.target.value;cadMut(cd=>{cd.lay=cd.lay||{};cd.lay[h.lay]={...(cd.lay[h.lay]||{}),dash:v||undefined}})}
   if(e.target.id==='cadTxt'){const v=e.target.value;cadMut(cd=>{cd.txt=cd.txt||{};cd.txt[h.i]=v})}
   if(e.target.id==='cadPipe'&&e.target.value){const ids=cadChain(h.i);const lines=cadToLines(ids);const typeId=e.target.value;pushUndo();cadMergeDel(ids);const ps=lines.map(l=>({id:uid(),t:'pipe',typeId,pts:l.pts||[l.a,l.b],ok:true}));objs().push(...ps);changed();scheduleSave();CADFOR=null;S.sel=new Set(ps.map(o=>o.id));cardFor=ps.length===1?ps[0].id:null;setTool('select');renderStage();renderCard();toast(ps.length>1?`${ps.length} צינורות נוספו לכתב הכמויות`:'הצינור נוסף לכתב הכמויות');return}
+  if(e.target.id==='cadUl'&&e.target.value){let v=e.target.value;if(v==='+'){const l=await ulNew();if(!l)return;v=l.id}const ids=cadChain(h.i);CADSEL={s:ids,t:[]};cadMultiApply('ul',v);return}
   if(e.target.id==='cadMv'&&e.target.value!==''){const L=+e.target.value;const ids=cadChain(h.i);cadMut(cd=>{const runs=cadRuns(ids);cd.mv=[...(cd.mv||[]),...runs.map(([s0,l])=>[s0,l,L])]});CADFOR=null;$('#cardHost').innerHTML='';toast('הועבר לשכבה '+(CADV.c.names[L]||''));return}
   if(e.target.id==='cadBlk'&&e.target.value){const q=CADV.c.inserts[h.i];const it=itemT(e.target.value);const one=($('input[name=cadBlkN]:checked')||{}).value!=='all';if(!one){PREF.blockMap={...(PREF.blockMap||{}),[q.name]:it.id};savePref()}
     const kM=planK(S.drawing.plan);const all=one?[[q,h.i]]:CADV.c.inserts.map((x,i)=>[x,i]).filter(([x])=>x.name===q.name);
@@ -5534,7 +5657,7 @@ function cadAutoBlocks(){const c=CADV.c,map=PREF.blockMap||{};if(!c||!Object.key
 /* layers tab: the file's own layers */
 function cadLayRows(){const c=CADV.c;if(!c)return '';const n=(c.names||[]).length;const cnt=new Int32Array(n);for(let j=0;j<c.lix.length;j++)if(!CADV.del[j])cnt[c.lix[j]]++;const tc=new Int32Array(n);for(const l of CADV.tli)if(l>=0)tc[l]++;
   const lc=[];for(let j=0;j<c.lix.length;j++){const L=c.lix[j];if(lc[L]==null)lc[L]=(c.pal||[])[c.cix?c.cix[j]:0]}const q=(S.cadLayQ||'').toLowerCase();const rows=[];for(let i=0;i<n;i++){if(!cnt[i]&&!tc[i])continue;const nm=c.names[i];if(q&&!nm.toLowerCase().includes(q))continue;rows.push([i,nm,cnt[i],tc[i]])}
-  return `<div class="lbl" style="padding:14px 4px 6px">שכבות הקובץ (${rows.length})</div><input class="f" id="cadLayQ" placeholder="חיפוש שכבה…" value="${esc(S.cadLayQ||'')}" style="min-height:36px;margin-bottom:6px">`+
+  return `<div class="lbl" style="padding:14px 4px 6px">שכבות מקובץ ה-${CADNAME()} (${rows.length})</div><input class="f" id="cadLayQ" placeholder="חיפוש שכבה…" value="${esc(S.cadLayQ||'')}" style="min-height:36px;margin-bottom:6px">`+
     rows.map(([i,nm,k,t])=>{const st=layState('cad:'+i),ls=cadLayOf(i);return `<div class="qrow" style="cursor:default"><span class="sw" style="width:16px;height:16px;border-radius:4px;flex:none;background:${ls.col||lc[i]||'#555'}"></span><div class="d"><div dir="ltr" style="text-align:right;${st.hidden?'opacity:.45':''}">${esc(nm)}</div><div class="c">${k} קווים${t?` · ${t} טקסטים`:''}${ls.dash?' · '+GEO_DASH[ls.dash][0]:''}</div></div>
       <button class="btn sm icon laychk ${st.hidden?'':'on'}" data-layeye="cad:${i}" aria-label="הצגה והסתרה">${st.hidden?'':ic('check')}</button><button class="btn sm icon danger" data-caddel="${i}" aria-label="מחיקת השכבה">${ic('trash')}</button></div>`}).join('')}
 document.addEventListener('input',e=>{if(e.target.id==='cadLayQ'){S.cadLayQ=e.target.value;const pos=e.target.selectionStart;renderSide();const i=$('#cadLayQ');if(i){i.focus();i.setSelectionRange(pos,pos)}}});
@@ -5549,7 +5672,7 @@ function toggleFocus(){document.body.classList.toggle('focusmode');if(document.b
 document.addEventListener('click',e=>{if(e.target.closest('[data-a=fullscr]'))toggleFull();if(e.target.closest('[data-a=focusm]'))toggleFocus()});
 
 function cadHitSeg(w){const c=CADV.c;const kM=planK(S.drawing.plan);const p=[w[0]/kM,w[1]/kM];const tol=14/S.view.k/kM;const {cs,GW,cnt,idx}=CADV;const P=c.segs;let best=null,bd=tol;const a=Math.floor(p[0]/cs),b=Math.floor(p[1]/cs);
-  for(let y=b-1;y<=b+1;y++)for(let x=a-1;x<=a+1;x++){if(x<0||y<0||x>=GW||y>=CADV.GH)continue;const cc=x+y*GW;for(let t=cnt[cc];t<cnt[cc+1];t++){const j=idx[t];if(CADV.del[j])continue;const q=projSeg(p,[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]);const d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<bd){bd=d;best=j}}}return best}
+  for(let y=b-1;y<=b+1;y++)for(let x=a-1;x<=a+1;x++){if(x<0||y<0||x>=GW||y>=CADV.GH)continue;const cc=x+y*GW;for(let t=cnt[cc];t<cnt[cc+1];t++){const j=idx[t];if(CADV.del[j])continue;const q=projSeg(p,[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]);const d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<bd){bd=d;best=j}}}for(const j of CADV.long||[]){if(CADV.del[j])continue;const q=projSeg(p,[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]);const d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<bd){bd=d;best=j}}return best}
 
 _onChanged.push(()=>{if(CADV.c){const g=cadSig();if(g!==CADV.lastPaper){CADV.lastPaper=g;try{planCropCache.clear()}catch(_){}}}});
 document.head.insertAdjacentHTML('beforeend',`<style>
@@ -5564,13 +5687,171 @@ body.focusmode .tools .tool span{display:none}body.focusmode .tools{width:auto}
 function cadInRect(r){const c=CADV.c,P=c.segs,kM=planK(S.drawing.plan);const x0=r.x0/kM,y0=r.y0/kM,x1=r.x1/kM,y1=r.y1/kM;const {cs,GW,cnt,idx}=CADV;const inn=(x,y)=>x>=x0&&x<=x1&&y>=y0&&y<=y1;const out=new Set();
   for(let b=Math.max(0,Math.floor(y0/cs));b<=Math.min(CADV.GH-1,Math.floor(y1/cs));b++)for(let a=Math.max(0,Math.floor(x0/cs));a<=Math.min(GW-1,Math.floor(x1/cs));a++){const cc=a+b*GW;for(let t=cnt[cc];t<cnt[cc+1];t++){const j=idx[t];if(CADV.del[j]||cadHidden(c.lix[j]))continue;if(inn(P[j*4],P[j*4+1])&&inn(P[j*4+2],P[j*4+3]))out.add(j)}}
   for(const j of CADV.long)if(!CADV.del[j]&&!cadHidden(c.lix[j])&&inn(P[j*4],P[j*4+1])&&inn(P[j*4+2],P[j*4+3]))out.add(j);
-  const dT=new Set(cadState().delT||[]);const t=[];(c.texts||[]).forEach((q,i)=>{if(!dT.has(i)&&!cadHidden(CADV.tli[i])&&inn(q.x,q.y))t.push(i)});return {s:[...out],t}}
+  const dT=new Set(cadState().delT||[]);const t=[];(c.texts||[]).forEach((q,i)=>{if(!dT.has(i)&&!cadHidden(CADV.tli[i])&&inn(q.x,q.y))t.push(i)});
+  /* filled areas and letters lying fully inside */
+  const f=[];const dF=CADV.delF||new Set();(c.fills||[]).forEach((q,i)=>{if(dF.has(i)||cadHidden(CADV.fli[i])||!q.loops.some(l=>l.length))return;for(const lp of q.loops)for(const pt of lp)if(!inn(pt[0],pt[1]))return;f.push(i)});
+  return {s:[...out],t,f}}
 
 /* the part of the file where the drawing really is: stray objects far away are left out (1%–99% of the lines) */
 function cadMainBox(d){const k=planK(d.plan);const c=CADV.c;if(!c||d!==S.drawing||c.sheet)return [[0,0],[d.plan.w*k,d.plan.h*k]];if(CADV.mb&&CADV.mbFor===c)return CADV.mb;
   const P=c.segs,n=P.length/4,step=Math.max(1,Math.floor(n/60000));const xs=[],ys=[];for(let j=0;j<n;j+=step){if(CADV.del&&CADV.del[j]||cadHidden(c.lix[j]))continue;xs.push((P[j*4]+P[j*4+2])/2);ys.push((P[j*4+1]+P[j*4+3])/2)}
   if(xs.length<10)return [[0,0],[d.plan.w*k,d.plan.h*k]];xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b);const q=(A,f)=>A[Math.min(A.length-1,Math.max(0,Math.floor(A.length*f)))];
   const x0=q(xs,.01),x1=q(xs,.99),y0=q(ys,.01),y1=q(ys,.99);const px=(x1-x0)*.04,py=(y1-y0)*.04;CADV.mb=[[(x0-px)*k,(y0-py)*k],[(x1+px)*k,(y1+py)*k]];CADV.mbFor=c;return CADV.mb}
+
+/* ---------- my layers: layers the user makes, apart from the DWG's own and from the type layers ---------- */
+function ulList(){return (S.drawing&&S.drawing.ulay)||[]}
+function ulPick(o){const L=ulList();return `<div class="kv" style="margin-top:6px"><small>שכבה שלי</small><select id="cUl" style="border:0;background:transparent;font-size:15px;font-weight:700;width:100%"><option value="">לפי הסוג (ברירת מחדל)</option>${L.map(l=>`<option value="${l.id}" ${o.ul===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}<option value="+">+ שכבה חדשה…</option></select></div>`}
+async function ulNew(){const n=await promptModal('שם השכבה החדשה','');if(!n||!n.trim())return null;const d=S.drawing;const l={id:uid(),name:n.trim()};mut(()=>{d.ulay=[...(d.ulay||[]),l];d.activeUL=l.id});renderSide();return l}
+/* new things go to the active layer of mine (if one is chosen) */
+let UL_SEEN=null,UL_DRW=null;
+_onChanged.push(()=>{const d=S.drawing;if(!d)return;if(UL_DRW!==d){UL_DRW=d;UL_SEEN=new Set(d.objects.map(o=>o.id));return}const act=d.activeUL&&(d.ulay||[]).some(l=>l.id===d.activeUL)?d.activeUL:null;
+  for(const o of d.objects){if(UL_SEEN.has(o.id))continue;UL_SEEN.add(o.id);if(act&&!o.ul)o.ul=act}});
+document.addEventListener('change',async e=>{if(e.target.id!=='cUl')return;const o=cardFor&&byId(cardFor);if(!o)return;let v=e.target.value;if(v==='+'){const l=await ulNew();if(!l){renderCard();return}v=l.id}mut(()=>{if(v)o.ul=v;else delete o.ul});renderSide();renderCard();toast(v?'הועבר לשכבה '+(ulList().find(l=>l.id===v)||{}).name:'חזר לשכבה לפי הסוג')});
+function ulRows(){const d=S.drawing;const L=ulList();const cnt=id=>objs().filter(o=>o.ul===id).length;
+  return `<div class="lbl" style="padding:2px 4px 8px;display:flex;justify-content:space-between;align-items:center"><span>השכבות שלי</span><button class="btn sm" data-a="ulnew">${ic('plus')}שכבה חדשה</button></div>`+
+    (L.length?L.map(l=>{const k='u:'+l.id;const st=layState(k);return `<div class="qrow" style="cursor:default"><button class="btn sm icon ${d.activeUL===l.id?'acc':''}" data-ulact="${l.id}" title="${d.activeUL===l.id?'שכבה פעילה – מה שמשרטטים נכנס אליה':'להפוך לשכבה הפעילה'}" aria-label="שכבה פעילה">${ic(d.activeUL===l.id?'pen':'dot')}</button><div class="d"><div ${st.hidden?'style="opacity:.45"':''}>${esc(l.name)}${d.activeUL===l.id?' <span class="pill ok" style="font-size:11px">פעילה</span>':''}</div><div class="c">${cnt(l.id)} פריטים</div></div>
+      <button class="btn sm icon laychk ${st.hidden?'':'on'}" data-layeye="${k}" aria-label="הצגה">${st.hidden?'':ic('check')}</button><button class="btn sm icon" data-laylock="${k}" aria-label="נעילה" ${st.locked?'style="color:var(--warn);border-color:#FED7AA"':''}>${ic(st.locked?'lockic':'unlock')}</button><button class="btn sm icon" data-ulmenu="${l.id}" aria-label="עוד">${ic('dots')}</button></div>`}).join('')
+      +`<button class="btn sm" data-ulact="" style="margin:2px 4px 10px">${d.activeUL?'בלי שכבה פעילה (כל דבר לשכבת הסוג שלו)':'אין שכבה פעילה – כל דבר נכנס לשכבת הסוג שלו'}</button>`
+      :`<div style="font-size:12.5px;color:var(--muted);padding:0 4px 12px">יוצרים שכבה, מסמנים אותה כפעילה – וכל מה שמשרטטים או מגדירים מהתוכנית נכנס אליה.</div>`)}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-ulact],[data-ulmenu],[data-a="ulnew"]');if(!t||!t.closest('#side'))return;const d=S.drawing;
+  if(t.dataset.a==='ulnew'){e.stopPropagation();await ulNew();return}
+  if(t.dataset.ulact!=null){mut(()=>{d.activeUL=t.dataset.ulact||null});renderSide();return}
+  if(t.dataset.ulmenu){const l=ulList().find(x=>x.id===t.dataset.ulmenu);if(!l)return;menu(t,[{t:'שינוי שם',icon:'pen',fn:async()=>{const n=await promptModal('שם השכבה',l.name);if(n&&n.trim()){mut(()=>{l.name=n.trim()});renderSide()}}},{t:'בחירת כל מה שבשכבה',icon:'selall',fn:()=>{S.sel=new Set(objs().filter(o=>o.ul===l.id).map(o=>o.id));cardFor=null;renderStage();renderCard()}},'-',
+      {t:'מחיקת השכבה (הפריטים נשארים)',icon:'trash',danger:true,fn:async()=>{if(!await confirmModal(`למחוק את השכבה "${l.name}"?`,'הפריטים שבה לא נמחקים – הם חוזרים לשכבה לפי הסוג שלהם.','מחיקה',true))return;mut(()=>{d.ulay=d.ulay.filter(x=>x.id!==l.id);for(const o of objs())if(o.ul===l.id)delete o.ul;if(d.activeUL===l.id)d.activeUL=null});renderSide();renderStage()}}])}});
+/* ---------- many DWG lines at once (box selection): define them together ---------- */
+let CADSEL=null;
+const CADNAME=()=>S.drawing&&S.drawing.plan&&S.drawing.plan.pdfLive?'PDF':'DWG';
+function cadMultiCard(){const host=$('#cardHost');const s=CADSEL;if(!host||!s)return;const c=CADV.c;const lays=new Map();for(const j of s.s){const L=c.lix[j];lays.set(L,(lays.get(L)||0)+1)}
+  host.innerHTML=`<div class="card selbar" style="top:12px;right:50%;transform:translateX(50%);width:auto;max-width:94%;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between;gap:10px"><b style="font-size:15px">נבחרו מהתוכנית: ${s.s.length} קווים${s.t.length?' · '+s.t.length+' טקסטים':''}${s.f&&s.f.length?' · '+s.f.length+' מילויים ואותיות':''}</b><button class="btn sm icon" data-cm="x" aria-label="ביטול בחירה">${ic('close')}</button></div>
+    <div style="font-size:12.5px;color:var(--muted)">שכבות ה-${CADNAME()}: ${[...lays].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([L,n])=>`<span dir="ltr">${esc((c.names||[])[L]||'')}</span> (${n})`).join(' · ')}</div>
+    <div class="row" style="flex-wrap:wrap;gap:8px"><select class="f" id="cmPipe" style="width:auto;min-height:38px"><option value="">להגדיר כצינור…</option>${lib().pipes.map(p=>`<option value="${p.id}">${esc((p.mat?p.mat+' ':'')+(p.dia?diaTxt(p.dia):p.name))}</option>`).join('')}</select>
+      <select class="f" id="cmItem" style="width:auto;min-height:38px"><option value="">להגדיר כאביזר / שוחה…</option>${lib().items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select><button class="btn sm" data-cm="lines">${ic('pen')}להפוך לקווים שלנו</button><button class="btn sm" data-cm="walls">קירות</button><select class="f" id="cmUl" style="width:auto;min-height:38px"><option value="">לשכבה שלי…</option>${ulList().map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('')}<option value="+">+ שכבה חדשה…</option></select><button class="btn sm" data-cm="lib">${ic('plus')}שמירה לספרייה</button><button class="btn sm danger" data-cm="del">${ic('trash')}מחיקה</button></div>
+    <div style="font-size:12px;color:var(--muted)">מה שמגדירים כאן הופך לפריטים שלנו (נספרים בכתב הכמויות) ונכנס לשכבה שבוחרים – בנפרד משכבות מהתוכנית.</div></div>`}
+/* DWG lines → one item (manhole, drain, fixture…) at the middle of what was picked; the lines leave the plan */
+function cadToItem(ids,itemId,tids,fids){const lines=cadToLines(ids);let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;const add=p=>{x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])};for(const l of lines)for(const p of (l.pts||[l.a,l.b]))add(p);
+  if(fids&&fids.length){const kM=planK(S.drawing.plan);for(const i of fids)for(const lp of CADV.c.fills[i].loops)for(const q of lp)add([q[0]*kM,q[1]*kM])}
+  if(!(x1>=x0))return null;const d=S.drawing;pushUndo();const o={id:uid(),t:'item',itemId,x:(x0+x1)/2,y:(y0+y1)/2,ok:true,src:'מהתוכנית'};if(d.activeUL&&ulList().some(l=>l.id===d.activeUL))o.ul=d.activeUL;
+  cadMergeDel(ids);if(tids&&tids.length){d.cad=d.cad||{};d.cad.delT=[...new Set([...(d.cad.delT||[]),...tids])]}if(fids&&fids.length){d.cad=d.cad||{};d.cad.delF=[...new Set([...(d.cad.delF||[]),...fids])]}objs().push(o);changed();scheduleSave();return o}
+document.addEventListener('change',e=>{const id=e.target.id;if((id!=='cadItem'&&id!=='cmItem')||!e.target.value)return;
+  let o=null;if(id==='cadItem'&&CADFOR&&CADFOR.k==='seg'){o=cadToItem(cadChain(CADFOR.i),e.target.value);CADFOR=null}
+  else if(id==='cmItem'&&CADSEL){o=cadToItem(CADSEL.s,e.target.value,CADSEL.t,CADSEL.f);CADSEL=null}
+  if(!o)return;$('#cardHost').innerHTML='';setTool('select');S.sel=new Set([o.id]);cardFor=o.id;renderStage();renderCard();toast('הוגדר כ'+((lib().items.find(i=>i.id===o.itemId)||{}).name||'אביזר')+' · נספר בכתב הכמויות')});
+async function cadMultiApply(kind,arg){const s=CADSEL;if(!s)return;const c=CADV.c;const byL=new Map();for(const j of s.s){const L=c.lix[j];if(!byL.has(L))byL.set(L,[]);byL.get(L).push(j)}
+  let ul=null;if(kind==='ul'){ul=arg}
+  pushUndo();const made=[];for(const [,ids] of byL){const lines=cadToLines(ids);for(const l of lines){let o=l;if(kind==='pipe')o={id:uid(),t:'pipe',typeId:arg,pts:l.pts||[l.a,l.b],ok:true};else if(kind==='walls')o={...l,kind:'wall',thick:geoDef().thick,mat:geoDef().mat,arrows:'none'};if(ul)o.ul=ul;made.push(o)}}
+  cadMergeDel(s.s);if(s.t.length){const d=S.drawing;d.cad=d.cad||{};d.cad.delT=[...new Set([...(d.cad.delT||[]),...s.t])]}
+  objs().push(...made);changed();scheduleSave();CADSEL=null;$('#cardHost').innerHTML='';S.sel=new Set(made.map(o=>o.id));cardFor=null;renderStage();renderCard();
+  toast(kind==='pipe'?`${made.length} צינורות נוספו לכתב הכמויות`:`${made.length} פריטים הועברו אלינו${ul?' – לשכבה '+((ulList().find(l=>l.id===ul)||{}).name||''):''}`)}
+document.addEventListener('change',async e=>{if(!CADSEL)return;if(e.target.id==='cmPipe'&&e.target.value)cadMultiApply('pipe',e.target.value);
+  if(e.target.id==='cmUl'&&e.target.value){let v=e.target.value;if(v==='+'){const l=await ulNew();if(!l)return;v=l.id}cadMultiApply('ul',v)}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-cm]');if(!b||!CADSEL)return;const k=b.dataset.cm;if(k==='x'){CADSEL=null;$('#cardHost').innerHTML='';renderStage();return}
+  if(k==='lines')cadMultiApply('lines');if(k==='walls')cadMultiApply('walls');
+  if(k==='del'){if(!await confirmModal(`למחוק ${CADSEL.s.length} קווים${CADSEL.f&&CADSEL.f.length?' ו-'+CADSEL.f.length+' מילויים ואותיות':''} מהתוכנית?`,'אפשר להחזיר עם "אחורה".','מחיקה',true))return;const s=CADSEL;cadMut(cd=>{cadMergeDel(s.s);if(s.t.length)cd.delT=[...new Set([...(cd.delT||[]),...s.t])];if(s.f&&s.f.length)cd.delF=[...new Set([...(cd.delF||[]),...s.f])]});CADSEL=null;$('#cardHost').innerHTML='';renderStage()}});
+
+/* ---------- live PDF: a PDF made by a drawing program becomes a plan you can edit like a DWG ---------- */
+async function pdfToCad(page,doc,onProg,bytes){const vp=page.getViewport({scale:1});
+  const r=await pdfVecScan(page,vp,doc,onProg,{fills:true});const n=r.segs.length/4;
+  /* layers: the PDF's own (AutoCAD keeps them) or, when it has none, one per colour */
+  let names,lix;const pal=r.pal;const cn=new Map();const nm=c=>{const s=String(c);const hx=s.replace('fill:','').toLowerCase();if(!cn.has(hx))cn.set(hx,cn.size+1);return (s.startsWith('fill:')?'מילוי':'קווים')+' – צבע '+cn.get(hx)};
+  if(r.names&&r.names.length>1){names=r.names.slice();lix=Uint16Array.from(r.lid)}
+  else{names=[];const map=new Map();lix=new Uint16Array(n);
+    for(let j=0;j<n;j++){const k=nm(pal[r.cid[j]]);let L=map.get(k);if(L==null){L=names.length;names.push(k);map.set(k,L)}lix[j]=L}}
+  const fillLay=f=>{if(r.names&&r.names.length>1)return names[f.L]||names[0];const k=nm('fill:'+f.col);return k};
+  for(const f of r.fills){const k=fillLay(f);if(!names.includes(k))names.push(k)}
+  const fills=r.fills.filter(f=>f.loops.length).map(f=>({loops:f.loops,col:f.col,solid:true,lay:fillLay(f)}));
+  /* real text (fonts) – letters drawn as lines are already in the lines */
+  const texts=[];try{const tc=await page.getTextContent();const T=vp.transform;
+    for(const it of tc.items){const s=String(it.str||'');if(!s.trim())continue;const m=it.transform;const fs=Math.hypot(m[2],m[3])||Math.hypot(m[0],m[1]);if(!(fs>0))continue;
+      const ang=Math.atan2(m[1],m[0]);const p=[T[0]*m[4]+T[2]*m[5]+T[4],T[1]*m[4]+T[3]*m[5]+T[5]];const va=Math.atan2(T[1]*Math.cos(ang)+T[3]*Math.sin(ang),T[0]*Math.cos(ang)+T[2]*Math.sin(ang));
+      const sc=Math.hypot(T[0],T[1]);texts.push({s,x:p[0],y:p[1],h:fs*sc/1.4,rot:va,lay:'טקסטים'})}}catch(e){}
+  /* letters as outlines (exact); the text itself is kept only for reading the scale and searching */
+  let glyphs=null;if(bytes){try{glyphs=await pdfGlyphFills(bytes,page.pageNumber||1)}catch(e){console.warn('glyphs',e)}}
+  if(glyphs&&glyphs.length){for(const g of glyphs)fills.push({loops:g.loops,col:/^#[0-9a-f]{6}$/i.test(g.col)?g.col:'#222222',solid:true,lay:'טקסטים',glyph:1})}
+  if((texts.length||(glyphs&&glyphs.length))&&!names.includes('טקסטים'))names.push('טקסטים');
+  const useGlyph=!!(glyphs&&glyphs.length);
+  return {c:{segs:r.segs,cix:r.cid,lix,pal,names,wid:r.wid,texts:useGlyph?[]:texts,ptexts:useGlyph?texts:[],fills,inserts:[],pdfLive:true},n,img:r.img,w:vp.width,h:vp.height}}
+/* letters exactly as the PDF draws them: pdf.js is asked to draw every glyph as a path, and the paths are caught on the way to the canvas.
+   (reading the text itself is not enough – many Hebrew CAD fonts carry wrong letter codes) */
+let GLYPH_PATCHED=false;const GREC={on:0,loops:[],cur:null};
+async function pdfGlyphFills(data,pageNo,onProg){const pdfjs=await getLib('pdf');await PDF_CLOSING;const doc=await pdfjs.getDocument({data,disableFontFace:true,verbosity:0}).promise;
+  try{const page=await doc.getPage(pageNo);const vp=page.getViewport({scale:1});const O=pdfjs.OPS;const ol=await page.getOperatorList();
+    const fonts=new Set();for(let i=0;i<ol.fnArray.length;i++)if(ol.fnArray[i]===O.setFont)fonts.add(ol.argsArray[i][0]);if(!fonts.size)return [];
+    if(!GLYPH_PATCHED){for(const nm of fonts){let fo=null;try{fo=page.commonObjs.get(nm)}catch(e){}if(fo&&fo.getPathGenerator){const P=Object.getPrototypeOf(fo);const orig=P.getPathGenerator;P.getPathGenerator=function(objs,ch){const g=orig.call(this,objs,ch);return (c,size)=>{GREC.on++;try{g(c,size)}finally{GREC.on--}}};GLYPH_PATCHED=true;break}}}
+    if(!GLYPH_PATCHED)return [];
+    const cv=document.createElement('canvas');cv.width=Math.max(1,Math.ceil(vp.width));cv.height=Math.max(1,Math.ceil(vp.height));const real=cv.getContext('2d');const out=[];
+    const T=(x,y)=>{const m=real.getTransform();return [m.a*x+m.c*y+m.e,m.b*x+m.d*y+m.f]};let last=null;
+    const rec={moveTo(x,y){if(GREC.on){GREC.cur=[T(x,y)];GREC.loops.push(GREC.cur);last=[x,y]}},lineTo(x,y){if(GREC.on&&GREC.cur){GREC.cur.push(T(x,y));last=[x,y]}},
+      bezierCurveTo(a,b,c2,d,x,y){if(GREC.on&&GREC.cur&&last){const [x0,y0]=last;for(let q=1;q<=4;q++){const t=q/4,u=1-t;GREC.cur.push(T(u*u*u*x0+3*u*u*t*a+3*u*t*t*c2+t*t*t*x,u*u*u*y0+3*u*u*t*b+3*u*t*t*d+t*t*t*y))}last=[x,y]}},
+      quadraticCurveTo(a,b,x,y){if(GREC.on&&GREC.cur&&last){const [x0,y0]=last;for(let q=1;q<=3;q++){const t=q/3,u=1-t;GREC.cur.push(T(u*u*x0+2*u*t*a+t*t*x,u*u*y0+2*u*t*b+t*t*y))}last=[x,y]}},
+      beginPath(){GREC.loops=[];GREC.cur=null},fill(){if(GREC.loops.length){const loops=GREC.loops.filter(l=>l.length>2);if(loops.length)out.push({loops,col:String(real.fillStyle)});GREC.loops=[];GREC.cur=null}}};
+    const proxy=new Proxy(real,{get(t,k){const v=t[k];if(typeof v!=='function')return v;const r=rec[k];return r?(...a)=>{r(...a);return v.apply(t,a)}:v.bind(t)},set(t,k,v){t[k]=v;return true}});
+    if(onProg)onProg(.5);await page.render({canvasContext:proxy,viewport:vp,annotationMode:pdfjs.AnnotationMode.DISABLE}).promise;return out}
+  finally{pdfClose(doc)}}
+/* is this page worth making live? lines → yes; a scan → no; a scan with lines on top → ask */
+async function pdfLiveDecide(res){if(res.n<4)return 'scan';if(res.img>.3&&res.n<3000)return 'scan';if(res.img>.3)return await new Promise(ok=>{const m=modal(`<div class="mh"><div><h2>יש בקובץ גם תמונה סרוקה וגם קווים</h2><p>בתוכנית חיה רואים רק את הקווים (אפשר לבחור, למחוק ולהגדיר כל אחד). התמונה הסרוקה לא תוצג.</p></div></div><div class="mb"><div class="opts"><button class="opt" data-k="live"><b>תוכנית חיה – רק הקווים</b><span>כל קו ניתן ללחיצה ולהגדרה</span></button><button class="opt" data-k="flat"><b>כמו שהיא – תמונה מלאה</b><span>משרטטים מעל, בלי לגעת בקווים של הקובץ</span></button></div></div>`);m.onclick=e=>{const b=e.target.closest('[data-k]');if(b){closeModal(m);ok(b.dataset.k)}}});return 'live'}
+/* the PDF already in a drawing → live */
+async function makePlanLive(){const d=S.drawing,p=d&&d.plan;if(!p||p.kind!=='pdf'||p.cad)return;const pg=progress('הופך את ה-PDF לתוכנית חיה',['קורא את הקווים']);
+  try{const blob=await DB.blobGet(p.blob);const pdfjs=await getLib('pdf');await PDF_CLOSING;const doc=await pdfjs.getDocument({data:new Uint8Array(await blob.arrayBuffer()),verbosity:0}).promise;const page=await doc.getPage(p.page||1);
+    const bytes=new Uint8Array(await blob.arrayBuffer());const res=await pdfToCad(page,doc,f=>pg.set(.1+f*.75,'קורא את הקווים'),bytes);pdfClose(doc);const k=await pdfLiveDecide(res);
+    if(k!=='live'){pg.close();toast(k==='scan'?'זה PDF סרוק (תמונה) – אין בו קווים להפוך לחיים. אפשר לשרטט מעליו כרגיל':'נשאר כמו שהוא');return}
+    pg.set(.9,'שומר');const ck='cad_'+uid();await DB.blobPut(ck,res.c);p.cad=ck;p.pdfLive=true;closePlanRuntime();PL.data=null;await openPlanRuntime(p);changed();scheduleSave();renderSide();pg.close();
+    toast(`התוכנית חיה: ${res.n.toLocaleString()} קווים · לוחצים על כל קו כדי להגדיר אותו`)}catch(e){pg.close();toast('לא הצלחתי: '+e.message)}}
+
+/* ---------- "שלי": the user's own library items (from lines in the drawing / a DWG / a PDF, or from a picture) ----------
+   kept on this device and in the same Google Drive account (FALILO/ספריית-FALILO.json) */
+let MYLIB=[];const MYLIB_FILE='ספריית-FALILO.json';
+function myRegister(e){if(!e||!e.id)return;const r=e.r&&e.r[0]>0&&e.r[1]>0?e.r:[.5,.5];
+  SYMS[e.id]={n:e.n||'פריט שלי',c:e.del?'mine-del':'mine',r,q:!!e.q,mine:1,d:(w,h)=>{const sx=w/r[0],sy=h/r[1];let g='';
+    if(e.img)g+=`<image href="${e.img}" x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
+    if(e.g&&e.g.length)g+=`<path d="${e.g.map(pl=>'M'+pl.map(p=>(p[0]*sx).toFixed(3)+' '+(p[1]*sy).toFixed(3)).join('L')).join('')}"/>`;
+    return g||`<rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}"/>`}}}
+async function myLibInit(){try{const L=await DB.kvGet('mylib');if(Array.isArray(L)){MYLIB=L;MYLIB.forEach(myRegister)}}catch(e){}}
+let MYLIB_T=null;
+async function myLibSave(){await DB.kvSet('mylib',MYLIB);clearTimeout(MYLIB_T);MYLIB_T=setTimeout(myLibPush,1200)}
+async function myLibPush(){if(!GD.token||!PREF.gcid)return;try{const root=await gdFolder('FALILO',null);await gdUpload(MYLIB_FILE,new Blob([JSON.stringify({falilo_lib:1,items:MYLIB})],{type:'application/json'}),root)}catch(e){console.warn('lib push',e)}}
+async function myLibPull(){if(!GD.token)return;try{const root=await gdFolder('FALILO',null);const q=encodeURIComponent(`name='${gdq(MYLIB_FILE)}' and '${root}' in parents and trashed=false`);const r=await gdApi(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)`);const id=r.files&&r.files[0]&&r.files[0].id;
+    if(!id){if(MYLIB.length)myLibPush();return}const j=await driveDownload(id);const remote=(j&&j.items)||[];const by=new Map(MYLIB.map(e=>[e.id,e]));let ch=false,up=false;
+    for(const e of remote){const l=by.get(e.id);if(!l||(e.t||0)>(l.t||0)){by.set(e.id,e);ch=true}}
+    for(const l of MYLIB){const e=remote.find(x=>x.id===l.id);if(!e||(l.t||0)>(e.t||0))up=true}
+    if(ch){MYLIB=[...by.values()];MYLIB.forEach(myRegister);await DB.kvSet('mylib',MYLIB);if(S.drawing){renderStage();renderPbar()}}if(up)myLibPush()}catch(e){console.warn('lib pull',e)}}
+/* lines picked in the drawing → one library item */
+function myGeomFromObjs(os){const out=[];for(const o of os){if(o.t==='line'||o.t==='pipe'){if(o.shape==='circle'){const c=o.pts[0],r=D(o.pts[0],o.pts[1]);out.push(Array.from({length:33},(_,i)=>[c[0]+r*Math.cos(i/32*2*Math.PI),c[1]+r*Math.sin(i/32*2*Math.PI)]))}
+    else if(o.shape==='rect'){const [a,b]=o.pts;out.push([[a[0],a[1]],[b[0],a[1]],[b[0],b[1]],[a[0],b[1]],[a[0],a[1]]])}else out.push((o.closed||o.kind==='area'||o.kind==='cloud')?[...o.pts,o.pts[0]]:o.pts)}
+    else if(o.t==='item'){const r=.12;out.push(Array.from({length:17},(_,i)=>[o.x+r*Math.cos(i/16*2*Math.PI),o.y+r*Math.sin(i/16*2*Math.PI)]))}
+    else if(o.t==='sym'){const [w,h]=symSize(o,(S.drawing.plan&&S.drawing.plan.N)||100);out.push([[o.x-w/2,o.y-h/2],[o.x+w/2,o.y-h/2],[o.x+w/2,o.y+h/2],[o.x-w/2,o.y+h/2],[o.x-w/2,o.y-h/2]])}}return out}
+function myNormalize(polys){const all=polys.flat();if(!all.length)return null;const b=bboxOf(all);const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;
+  return {c:[cx,cy],r:[Math.max(.05,b.x1-b.x0),Math.max(.05,b.y1-b.y0)],g:polys.map(pl=>pl.map(p=>[+(p[0]-cx).toFixed(4),+(p[1]-cy).toFixed(4)]))}}
+async function mySaveModal(polys,onReplace){const N=myNormalize(polys);if(!N){toast('אין קווים בבחירה');return}
+  const prev=`<svg viewBox="${-N.r[0]/2*1.1} ${-N.r[1]/2*1.1} ${N.r[0]*1.1} ${N.r[1]*1.1}" style="width:100%;height:150px;background:var(--bg);border-radius:12px"><path d="${N.g.map(pl=>'M'+pl.map(p=>p.join(' ')).join('L')).join('')}" fill="none" stroke="#1F2937" stroke-width="${Math.max(N.r[0],N.r[1])/150}"/></svg>`;
+  const r=await new Promise(res=>{const m=modal(`<div class="mh"><div><h2>שמירה לספרייה שלי</h2><p>${(N.r[0]*100).toFixed(0)}×${(N.r[1]*100).toFixed(0)} ס"מ · נשמר גם ב-Google Drive</p></div></div><div class="mb">${prev}
+    <div class="kv" style="margin-top:10px"><small>שם הפריט</small><input id="myN" placeholder="למשל: מפריד שומן, משאבה, כיור תעשייתי"></div>
+    <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="myQ" checked>לספור בכתב הכמויות (ביחידות)</label>
+    ${onReplace?`<label class="row" style="gap:8px;margin-top:6px"><input type="checkbox" id="myR" checked>להחליף את מה שבחרתי בפריט הזה</label>`:''}</div>
+    <div class="mf"><button class="btn pri" data-ok>שמירה</button><button class="btn ghost" data-x>ביטול</button></div>`);setTimeout(()=>{const i=$('#myN',m);i&&i.focus()},50);
+    m.onclick=e=>{if(e.target.closest('[data-x]')){closeModal(m);res(null)}if(e.target.closest('[data-ok]')){const n=$('#myN',m).value.trim();if(!n){$('#myN',m).focus();return}const out={n,q:$('#myQ',m).checked,rep:onReplace?$('#myR',m).checked:false};closeModal(m);res(out)}}});
+  if(!r)return;const e={id:'my_'+uid(),n:r.n,q:r.q,r:N.r,g:N.g,t:Date.now()};MYLIB.push(e);myRegister(e);await myLibSave();S.symCat='mine';
+  if(r.rep&&onReplace)onReplace(e,N.c);toast(`"${r.n}" נשמר בספרייה שלי`+(GD.token?' וב-Drive':''));renderPbar()}
+/* a picture as a library item */
+async function myFromImage(){const f=await pickFile('image/*');if(!f)return;const url=await new Promise(res=>{const rd=new FileReader();rd.onload=()=>res(rd.result);rd.readAsDataURL(f)});
+  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});const k=Math.min(1,600/Math.max(img.width,img.height));const cv=document.createElement('canvas');cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+  const data=/png|svg/i.test(f.type)?cv.toDataURL('image/png'):cv.toDataURL('image/jpeg',.85);
+  const r=await new Promise(res=>{const m=modal(`<div class="mh"><div><h2>פריט חדש מתמונה</h2><p>התמונה תופיע בשרטוט בגודל האמיתי שתכתוב</p></div></div><div class="mb"><img src="${data}" style="max-width:100%;max-height:160px;display:block;margin:0 auto 10px;border-radius:10px;background:var(--bg)">
+    <div class="kv"><small>שם הפריט</small><input id="myN" value="${esc(f.name.replace(/\.[^.]+$/,''))}"></div><div class="kv" style="margin-top:8px"><small>רוחב אמיתי (ס"מ)</small><input id="myW" inputmode="decimal" value="60"></div>
+    <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="myQ" checked>לספור בכתב הכמויות (ביחידות)</label></div><div class="mf"><button class="btn pri" data-ok>שמירה</button><button class="btn ghost" data-x>ביטול</button></div>`);
+    m.onclick=e=>{if(e.target.closest('[data-x]')){closeModal(m);res(null)}if(e.target.closest('[data-ok]')){const n=$('#myN',m).value.trim();const w=parseFloat($('#myW',m).value)/100;if(!n||!(w>0))return;closeModal(m);res({n,w,q:$('#myQ',m).checked})}}});
+  if(!r)return;const e={id:'my_'+uid(),n:r.n,q:r.q,r:[r.w,r.w*cv.height/cv.width],img:data,t:Date.now()};MYLIB.push(e);myRegister(e);await myLibSave();S.symCat='mine';S.symId=e.id;renderPbar();toast(`"${r.n}" נוסף לספרייה שלי`)}
+function myManage(){const L=MYLIB.filter(e=>!e.del);const m=modal(`<div class="mh"><div><h2>הספרייה שלי</h2><p>${L.length} פריטים · נשמרים גם ב-Google Drive</p></div></div><div class="mb">${L.length?L.map(e=>`<div class="row" style="gap:8px;margin-bottom:8px"><span style="width:28px;display:flex">${symIconSVG(e.id)}</span><input class="f grow" data-myren="${e.id}" value="${esc(e.n)}"><label class="row" style="gap:4px;font-size:12.5px;white-space:nowrap"><input type="checkbox" data-myq="${e.id}" ${e.q?'checked':''}>נספר</label><button class="btn sm danger icon" data-mydel="${e.id}" aria-label="מחיקה">${ic('trash')}</button></div>`).join(''):'<p>עוד אין פריטים. בוחרים קווים בשרטוט (או בתוכנית DWG / PDF) ולוחצים "שמירה לספרייה", או מוסיפים מתמונה.</p>'}</div><div class="mf"><button class="btn pri" data-x>סגירה</button></div>`);
+  const touch=e=>{e.t=Date.now();myRegister(e);myLibSave()};
+  m.onchange=ev=>{const t=ev.target;const e=MYLIB.find(x=>x.id===(t.dataset.myren||t.dataset.myq));if(!e)return;if(t.dataset.myren&&t.value.trim())e.n=t.value.trim();if(t.dataset.myq)e.q=t.checked;touch(e)};
+  m.onclick=async ev=>{if(ev.target.closest('[data-x]')){closeModal(m);renderPbar();renderStage();return}const b=ev.target.closest('[data-mydel]');if(!b)return;const e=MYLIB.find(x=>x.id===b.dataset.mydel);if(!e)return;
+    if(!await confirmModal(`למחוק את "${e.n}" מהספרייה?`,'שרטוטים שכבר משתמשים בו ימשיכו להציג אותו','מחיקה',true))return;e.del=1;touch(e);closeModal(m);myManage()}}
+/* buttons: own selection / plan selection → library; the "שלי" tab actions */
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a=sel2lib],[data-cm=lib],[data-a=libimg],[data-a=libmanage]');if(!b)return;
+  if(b.dataset.a==='libimg'){myFromImage();return}if(b.dataset.a==='libmanage'){myManage();return}
+  if(b.dataset.a==='sel2lib'){const os=[...S.sel].map(byId).filter(Boolean);await mySaveModal(myGeomFromObjs(os),(it,c)=>{mut(()=>{S.drawing.objects=S.drawing.objects.filter(o=>!S.sel.has(o.id));const o={id:uid(),t:'sym',sid:it.id,x:c[0],y:c[1],rot:0};S.drawing.objects.push(o);S.sel=new Set([o.id]);cardFor=o.id});renderStage();renderCard()});return}
+  if(b.dataset.cm==='lib'&&CADSEL){const s=CADSEL;const lines=cadToLines(s.s);const polys=lines.map(l=>l.pts||[l.a,l.b]);const kM=planK(S.drawing.plan);for(const i of (s.f||[]))for(const lp of CADV.c.fills[i].loops)polys.push(lp.map(q=>[q[0]*kM,q[1]*kM]));
+    await mySaveModal(polys,(it,c)=>{const d=S.drawing;pushUndo();cadMergeDel(s.s);d.cad=d.cad||{};if(s.t.length)d.cad.delT=[...new Set([...(d.cad.delT||[]),...s.t])];if(s.f&&s.f.length)d.cad.delF=[...new Set([...(d.cad.delF||[]),...s.f])];const o={id:uid(),t:'sym',sid:it.id,x:c[0],y:c[1],rot:0};objs().push(o);changed();scheduleSave();CADSEL=null;$('#cardHost').innerHTML='';S.sel=new Set([o.id]);cardFor=o.id;renderStage();renderCard()})}});
+setTimeout(()=>{myLibInit().then(()=>{try{if(S.drawing){renderStage();renderPbar()}}catch(e){}})},0);
 
 /* ===== AutoCAD SHX fonts: parser, glyph store and stroked text =====
    A glyph is {a: advance, s: [[x0,y0,x1,y1,...], ...]} in units of the font's capital height. */
