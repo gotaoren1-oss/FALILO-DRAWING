@@ -1065,7 +1065,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='28.12.2026';
+const BUILD='28.12.2026-b';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1380,7 +1380,7 @@ async function driveListProjects(){await gdToken(true);const root=await gdFolder
 async function driveDownload(id){const t=await gdToken(false);const r=await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`,{headers:{Authorization:'Bearer '+t}});if(!r.ok)throw new Error('Drive '+r.status);return r.json()}
 
 /* ---------- Drive sync: blobs out, everything in on a new device ---------- */
-const blobKeys=d=>[...(d.plan&&d.plan.blob?[d.plan.blob]:[]),...(d.plan&&d.plan.cad?[d.plan.cad]:[]),...(d.objects||[]).filter(o=>o.t==='photo'&&o.blob).map(o=>o.blob)];
+const blobKeys=d=>[...(d.plan&&d.plan.blob?[d.plan.blob]:[]),...(d.plan&&d.plan.cad?[d.plan.cad]:[]),...(d.plan&&d.plan.pimg?[d.plan.pimg]:[]),...(d.objects||[]).filter(o=>o.t==='photo'&&o.blob).map(o=>o.blob)];
 /* a DWG / live-PDF model is an object with typed arrays: packed into one file for Drive (JSON head + raw arrays) */
 const TA={Float32Array,Float64Array,Int32Array,Uint32Array,Uint16Array,Int16Array,Uint8Array,Int8Array};
 function cadPack(o){const parts=[];let off=0;const head={};for(const [k,v] of Object.entries(o)){const tn=v&&v.constructor&&v.constructor.name;if(TA[tn]){const b=new Uint8Array(v.buffer,v.byteOffset,v.byteLength).slice();head[k]={__ta:tn,off,len:v.length};parts.push(b);off+=b.byteLength;const pad=(8-off%8)%8;if(pad){parts.push(new Uint8Array(pad));off+=pad}}else head[k]=v}
@@ -1454,7 +1454,7 @@ async function openPlanRuntime(plan){
     const c=document.createElement('canvas');c.width=Math.floor(PL.vp.width*k);c.height=Math.floor(PL.vp.height*k);
     const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
     /* DWG/DXF: drawn straight from the file's lines (layer by layer) – no need to render the PDF copy */
-    let live=false;if(plan.cad){try{await cadLoad();live=!!CADV.c}catch(e){console.warn('cad',e)}}
+    let live=false;if(plan.cad){try{if(plan.pimg){const ib=await DB.blobGet(plan.pimg);PL.pimg=ib?await createImageBitmap(ib):null}else PL.pimg=null;await cadLoad();live=!!CADV.c}catch(e){console.warn('cad',e)}}
     if(!live)await PL.page.render({canvasContext:ctx,viewport:PL.page.getViewport({scale:k}),annotationMode:pdfjs.AnnotationMode.ENABLE}).promise;
     try{if(PL.over&&PL.over!==c){PL.over.width=0;PL.over.height=0}}catch(_){}PL.over=c;PL.overK=k;
     if(live){cadOverview();cadAutoBlocks();if(plan.pdfLive)readPlanData().catch(()=>{})}
@@ -1467,7 +1467,7 @@ async function openPlanRuntime(plan){
 }
 /* pdf.js shares one worker: a new document must wait until the previous one has fully closed */
 let PDF_CLOSING=Promise.resolve();const pdfClose=doc=>{if(!doc)return;try{PDF_CLOSING=Promise.all([PDF_CLOSING,Promise.resolve(doc.destroy()).catch(()=>{})])}catch(e){}};
-function closePlanRuntime(){CADV.c=null;CADFOR=null;try{PL.task&&PL.task.cancel()}catch(e){}pdfClose(PL.doc);Object.assign(PL,{doc:null,page:null,vp:null,img:null,over:null,key:null,data:null,vec:null,vecW:null,vecC:null,vecPal:null,vecL:null,vecLay:null,cad:null,task:null,sharp:null})}
+function closePlanRuntime(){CADV.c=null;CADFOR=null;try{PL.task&&PL.task.cancel()}catch(e){}pdfClose(PL.doc);Object.assign(PL,{doc:null,page:null,vp:null,img:null,over:null,key:null,data:null,vec:null,vecW:null,vecC:null,vecPal:null,vecL:null,vecLay:null,cad:null,task:null,sharp:null,pimg:null})}
 
 /* draw background: fast overview immediately, sharp render after a short pause */
 function drawBg(canvas,view,opts={}){
@@ -1631,7 +1631,7 @@ async function importPlanFile(file,onStep){
     plan={kind:'pdf',blob:key,name:file.name,page,w:vp.width,h:vp.height,N:null};
     /* a PDF made by a drawing program becomes a live plan (every line can be picked and defined) */
     if(PREF.pdfLive!==false){try{const res=await pdfToCad(pg,doc,f=>onStep&&onStep('קורא את הקווים '+Math.round(f*100)+'%'),new Uint8Array(await file.arrayBuffer()));const k=await pdfLiveDecide(res);
-      if(k==='live'){const ck='cad_'+uid();await DB.blobPut(ck,res.c);plan.cad=ck;plan.pdfLive=true;plan.liveN=res.n}else if(k==='scan')plan.scanned=true}catch(e){console.warn('live pdf',e);plan.liveErr=String(e&&e.message||e)}}
+      if(k==='live'){const ck='cad_'+uid();await DB.blobPut(ck,res.c);plan.cad=ck;plan.pdfLive=true;plan.liveN=res.n;if(res.pimg){const ik='pimg_'+uid();await DB.blobPut(ik,res.pimg);plan.pimg=ik;plan.pimgK=res.pimgK}}else if(k==='scan')plan.scanned=true}catch(e){console.warn('live pdf',e);plan.liveErr=String(e&&e.message||e)}}
     pdfClose(doc);
   }else{const bmp=await createImageBitmap(file);plan={kind:'img',blob:key,name:file.name,w:bmp.width,h:bmp.height,mpp:null}}
   return plan;
@@ -3763,7 +3763,7 @@ async function planCrop(lay,dpi){const d=S.drawing;if(!d.plan||!SH.showCtx)retur
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
   const cad=d.plan.cad&&await DB.blobGet(d.plan.cad);
   if(cad){try{await document.fonts.load('500 20px Heebo')}catch(_){}}
-  if(cad&&cad.segs&&CADV.c&&d.plan.cad){const sc=kM*s*px;cadDraw(x,{sc,ox:-wx0*s*px,oy:-wy0*s*px},[wx0/kM,wy0/kM,(wx0+W/(s*px))/kM,(wy0+H/(s*px))/kM],{lw:Math.max(1,CAD_LINE*px),mmPx:px,collide:true,fontPx:t=>Math.min(CAD_TXT_MAX,Math.max(CAD_TXT_MIN,t.h*kM*s))*px})}
+  if(cad&&cad.segs&&CADV.c&&d.plan.cad){const sc=kM*s*px;if(PL.pimg)x.drawImage(PL.pimg,-wx0*s*px,-wy0*s*px,PL.vp.width*sc,PL.vp.height*sc);cadDraw(x,{sc,ox:-wx0*s*px,oy:-wy0*s*px},[wx0/kM,wy0/kM,(wx0+W/(s*px))/kM,(wy0+H/(s*px))/kM],{lw:Math.max(1,CAD_LINE*px),mmPx:px,collide:true,fontPx:t=>Math.min(CAD_TXT_MAX,Math.max(CAD_TXT_MIN,t.h*kM*s))*px})}
   else if(cad&&cad.segs)cadPaper(x,cad,{wx0,wy0,kM,px,s,W,H});
   else if(PL.page){const sc=W/((wx1-wx0)/kM);const vp=PL.page.getViewport({scale:sc});await PL.page.render({canvasContext:x,viewport:vp,transform:[1,0,0,1,-(wx0/kM)*sc,-(wy0/kM)*sc],annotationMode:LIB.pdf.AnnotationMode.DISABLE}).promise}
   else if(PL.img){const k=PL.overK/kM;x.drawImage(PL.img,wx0*k,wy0*k,(wx1-wx0)*k,(wy1-wy0)*k,0,0,W,H)}
@@ -5579,9 +5579,9 @@ function cadMarks(x,tf){const pl=S.drawing&&S.drawing.plan;if(!pl||!pl.pdfLive||
   x.restore()}
 /* editor overview + sharp rendering from the file itself */
 function cadOverview(){const c=CADV.c;if(!c||!PL.vp)return;const k=PL.overK||1;const cv=PL.over&&PL.over.getContext?PL.over:document.createElement('canvas');cv.width=Math.floor(PL.vp.width*k);cv.height=Math.floor(PL.vp.height*k);
-  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);cadDraw(x,{sc:k,ox:0,oy:0},null,{lw:1});cadMarks(x,{sc:k,ox:0,oy:0});PL.over=cv;PL.sharp=null;CADV.sig=cadSig()}
+  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);if(PL.pimg)x.drawImage(PL.pimg,0,0,PL.vp.width*k,PL.vp.height*k);cadDraw(x,{sc:k,ox:0,oy:0},null,{lw:1});cadMarks(x,{sc:k,ox:0,oy:0});PL.over=cv;PL.sharp=null;CADV.sig=cadSig()}
 function cadSharp(canvas,s,ox,oy){const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);   /* covers the blurred overview underneath */
-  const win=[(-ox)/s,(-oy)/s,(c.width-ox)/s,(c.height-oy)/s];cadDraw(x,{sc:s,ox,oy},win,{lw:Math.max(1,(window.devicePixelRatio||1)*.9)});cadMarks(x,{sc:s,ox,oy});PL.sharp={c,s,ox,oy};renderStage(true)}
+  const win=[(-ox)/s,(-oy)/s,(c.width-ox)/s,(c.height-oy)/s];if(PL.pimg)x.drawImage(PL.pimg,ox,oy,PL.vp.width*s,PL.vp.height*s);cadDraw(x,{sc:s,ox,oy},win,{lw:Math.max(1,(window.devicePixelRatio||1)*.9)});cadMarks(x,{sc:s,ox,oy});PL.sharp={c,s,ox,oy};renderStage(true)}
 function cadRefresh(){if(!CADV.c)return;cadApplyDel();cadOverview();renderStage()}
 _onChanged.push(()=>{if(CADV.c&&cadSig()!==CADV.sig){cadApplyDel();cadOverview()}});
 /* nearest background line / text / block under a point (world metres) */
@@ -5766,36 +5766,40 @@ async function pdfToCad(page,doc,onProg,bytes){const vp=page.getViewport({scale:
       const ang=Math.atan2(m[1],m[0]);const p=[T[0]*m[4]+T[2]*m[5]+T[4],T[1]*m[4]+T[3]*m[5]+T[5]];const va=Math.atan2(T[1]*Math.cos(ang)+T[3]*Math.sin(ang),T[0]*Math.cos(ang)+T[2]*Math.sin(ang));
       const sc=Math.hypot(T[0],T[1]);texts.push({s,x:p[0],y:p[1],h:fs*sc/1.4,rot:va,lay:'טקסטים'})}}catch(e){}
   /* letters as outlines (exact); the text itself is kept only for reading the scale and searching */
-  let glyphs=null;if(bytes){try{glyphs=await pdfGlyphFills(bytes,page.pageNumber||1)}catch(e){console.warn('glyphs',e)}}
+  let glyphs=null,pimg=null,pimgK=1;if(bytes){try{const gr=await pdfGlyphFills(bytes,page.pageNumber||1);glyphs=gr.glyphs;pimg=gr.img;pimgK=gr.imgK}catch(e){console.warn('glyphs',e)}}
   if(glyphs&&glyphs.length){for(const g of glyphs)fills.push({loops:g.loops,col:/^#[0-9a-f]{6}$/i.test(g.col)?g.col:'#222222',solid:true,lay:'טקסטים',glyph:1})}
   if((texts.length||(glyphs&&glyphs.length))&&!names.includes('טקסטים'))names.push('טקסטים');
   const useGlyph=!!(glyphs&&glyphs.length);
-  return {c:{segs:r.segs,cix:r.cid,lix,pal,names,wid:r.wid,texts:useGlyph?[]:texts,ptexts:useGlyph?texts:[],fills,inserts:[],pdfLive:true},n,img:r.img,w:vp.width,h:vp.height}}
+  return {c:{segs:r.segs,cix:r.cid,lix,pal,names,wid:r.wid,texts:useGlyph?[]:texts,ptexts:useGlyph?texts:[],fills,inserts:[],pdfLive:true},n,img:r.img,pimg,pimgK,w:vp.width,h:vp.height}}
 /* letters exactly as the PDF draws them: pdf.js is asked to draw every glyph as a path, and the paths are caught on the way to the canvas.
    (reading the text itself is not enough – many Hebrew CAD fonts carry wrong letter codes) */
 let GLYPH_PATCHED=false;const GREC={on:0,loops:[],cur:null};
 async function pdfGlyphFills(data,pageNo,onProg){const pdfjs=await getLib('pdf');await PDF_CLOSING;const doc=await pdfjs.getDocument({data,disableFontFace:true,verbosity:0}).promise;
   try{const page=await doc.getPage(pageNo);const vp=page.getViewport({scale:1});const O=pdfjs.OPS;const ol=await page.getOperatorList();
-    const fonts=new Set();for(let i=0;i<ol.fnArray.length;i++)if(ol.fnArray[i]===O.setFont)fonts.add(ol.argsArray[i][0]);if(!fonts.size)return [];
-    if(!GLYPH_PATCHED){for(const nm of fonts){let fo=null;try{fo=page.commonObjs.get(nm)}catch(e){}if(fo&&fo.getPathGenerator){const P=Object.getPrototypeOf(fo);const orig=P.getPathGenerator;P.getPathGenerator=function(objs,ch){const g=orig.call(this,objs,ch);return (c,size)=>{GREC.on++;try{g(c,size)}finally{GREC.on--}}};GLYPH_PATCHED=true;break}}}
-    if(!GLYPH_PATCHED)return [];
-    const cv=document.createElement('canvas');cv.width=Math.max(1,Math.ceil(vp.width));cv.height=Math.max(1,Math.ceil(vp.height));const real=cv.getContext('2d');const out=[];
-    const T=(x,y)=>{const m=real.getTransform();return [m.a*x+m.c*y+m.e,m.b*x+m.d*y+m.f]};let last=null;
+    const fonts=new Set();for(let i=0;i<ol.fnArray.length;i++)if(ol.fnArray[i]===O.setFont)fonts.add(ol.argsArray[i][0]);
+    if(!GLYPH_PATCHED&&fonts.size){for(const nm of fonts){let fo=null;try{fo=page.commonObjs.get(nm)}catch(e){}if(fo&&fo.getPathGenerator){const P=Object.getPrototypeOf(fo);const orig=P.getPathGenerator;P.getPathGenerator=function(objs,ch){const g=orig.call(this,objs,ch);return (c,size)=>{GREC.on++;try{g(c,size)}finally{GREC.on--}}};GLYPH_PATCHED=true;break}}}
+    /* one pass gives the letters (as outlines) and a picture of only the images in the page (scans, Revit hatches, logos).
+       the canvas is kept within what phones allow */
+    const K=Math.min(2,Math.sqrt((IS_MOB?6e6:14e6)/(vp.width*vp.height)),4096/Math.max(vp.width,vp.height));const rvp=page.getViewport({scale:K});
+    const cv=document.createElement('canvas');cv.width=Math.max(1,Math.ceil(rvp.width));cv.height=Math.max(1,Math.ceil(rvp.height));const real=cv.getContext('2d');const out=[];let nImg=0;
+    const T=(x,y)=>{const m=real.getTransform();return [(m.a*x+m.c*y+m.e)/K,(m.b*x+m.d*y+m.f)/K]};let last=null;
     const rec={moveTo(x,y){if(GREC.on){GREC.cur=[T(x,y)];GREC.loops.push(GREC.cur);last=[x,y]}},lineTo(x,y){if(GREC.on&&GREC.cur){GREC.cur.push(T(x,y));last=[x,y]}},
       bezierCurveTo(a,b,c2,d,x,y){if(GREC.on&&GREC.cur&&last){const [x0,y0]=last;for(let q=1;q<=4;q++){const t=q/4,u=1-t;GREC.cur.push(T(u*u*u*x0+3*u*u*t*a+3*u*t*t*c2+t*t*t*x,u*u*u*y0+3*u*u*t*b+3*u*t*t*d+t*t*t*y))}last=[x,y]}},
       quadraticCurveTo(a,b,x,y){if(GREC.on&&GREC.cur&&last){const [x0,y0]=last;for(let q=1;q<=3;q++){const t=q/3,u=1-t;GREC.cur.push(T(u*u*x0+2*u*t*a+t*t*x,u*u*y0+2*u*t*b+t*t*y))}last=[x,y]}},
-      beginPath(){GREC.loops=[];GREC.cur=null},fill(){if(GREC.loops.length){const loops=GREC.loops.filter(l=>l.length>2);if(loops.length)out.push({loops,col:String(real.fillStyle)});GREC.loops=[];GREC.cur=null}}};
-    const proxy=new Proxy(real,{get(t,k){const v=t[k];if(typeof v!=='function')return v;const r=rec[k];return r?(...a)=>{r(...a);return v.apply(t,a)}:v.bind(t)},set(t,k,v){t[k]=v;return true}});
-    if(onProg)onProg(.5);await page.render({canvasContext:proxy,viewport:vp,annotationMode:pdfjs.AnnotationMode.DISABLE}).promise;return out}
+      beginPath(){GREC.loops=[];GREC.cur=null},fill(){if(GREC.loops.length){const loops=GREC.loops.filter(l=>l.length>2);if(loops.length)out.push({loops,col:String(real.fillStyle)});GREC.loops=[];GREC.cur=null}return false},
+      stroke(){return false},fillRect(){return false},strokeRect(){return false},fillText(){return false},strokeText(){return false},drawImage(){nImg++}};
+    const fns=new Map();const proxy=new Proxy(real,{get(t,k){const v=t[k];if(typeof v!=='function')return v;let f=fns.get(k);if(!f){const r=rec[k],b=v.bind(t);f=r?(...a)=>{if(r(...a)===false)return;return b(...a)}:b;fns.set(k,f)}return f},set(t,k,v){t[k]=v;return true}});
+    if(onProg)onProg(.5);await page.render({canvasContext:proxy,viewport:rvp,annotationMode:pdfjs.AnnotationMode.DISABLE}).promise;
+    let img=null;if(nImg){img=await new Promise(r=>cv.toBlob(r,'image/png'));}cv.width=cv.height=1;return {glyphs:out,img,imgK:K}}
   finally{pdfClose(doc)}}
 /* is this page worth making live? lines → yes; a scan → no; a scan with lines on top → ask */
-async function pdfLiveDecide(res){if(res.n<4)return 'scan';if(res.img>.3&&res.n<3000)return 'scan';if(res.img>.3)return await new Promise(ok=>{const m=modal(`<div class="mh"><div><h2>יש בקובץ גם תמונה סרוקה וגם קווים</h2><p>בתוכנית חיה רואים רק את הקווים (אפשר לבחור, למחוק ולהגדיר כל אחד). התמונה הסרוקה לא תוצג.</p></div></div><div class="mb"><div class="opts"><button class="opt" data-k="live"><b>תוכנית חיה – רק הקווים</b><span>כל קו ניתן ללחיצה ולהגדרה</span></button><button class="opt" data-k="flat"><b>כמו שהיא – תמונה מלאה</b><span>משרטטים מעל, בלי לגעת בקווים של הקובץ</span></button></div></div>`);m.onclick=e=>{const b=e.target.closest('[data-k]');if(b){closeModal(m);ok(b.dataset.k)}}});return 'live'}
+async function pdfLiveDecide(res){if(res.n<4)return 'scan';if(res.img>.3&&res.n<150)return 'scan';return 'live';if(res.img>.3)return await new Promise(ok=>{const m=modal(`<div class="mh"><div><h2>יש בקובץ גם תמונה סרוקה וגם קווים</h2><p>בתוכנית חיה רואים רק את הקווים (אפשר לבחור, למחוק ולהגדיר כל אחד). התמונה הסרוקה לא תוצג.</p></div></div><div class="mb"><div class="opts"><button class="opt" data-k="live"><b>תוכנית חיה – רק הקווים</b><span>כל קו ניתן ללחיצה ולהגדרה</span></button><button class="opt" data-k="flat"><b>כמו שהיא – תמונה מלאה</b><span>משרטטים מעל, בלי לגעת בקווים של הקובץ</span></button></div></div>`);m.onclick=e=>{const b=e.target.closest('[data-k]');if(b){closeModal(m);ok(b.dataset.k)}}});return 'live'}
 /* the PDF already in a drawing → live */
 async function makePlanLive(){const d=S.drawing,p=d&&d.plan;if(!p||p.kind!=='pdf'||p.cad)return;const pg=progress('הופך את ה-PDF לתוכנית חיה',['קורא את הקווים']);
   try{const blob=await DB.blobGet(p.blob);const pdfjs=await getLib('pdf');await PDF_CLOSING;const doc=await pdfjs.getDocument({data:new Uint8Array(await blob.arrayBuffer()),verbosity:0}).promise;const page=await doc.getPage(p.page||1);
     const bytes=new Uint8Array(await blob.arrayBuffer());const res=await pdfToCad(page,doc,f=>pg.set(.1+f*.75,'קורא את הקווים'),bytes);pdfClose(doc);const k=await pdfLiveDecide(res);
     if(k!=='live'){pg.close();toast(k==='scan'?'זה PDF סרוק (תמונה) – אין בו קווים להפוך לחיים. אפשר לשרטט מעליו כרגיל':'נשאר כמו שהוא');return}
-    pg.set(.9,'שומר');const ck='cad_'+uid();await DB.blobPut(ck,res.c);p.cad=ck;p.pdfLive=true;closePlanRuntime();PL.data=null;await openPlanRuntime(p);changed();scheduleSave();renderSide();pg.close();
+    pg.set(.9,'שומר');const ck='cad_'+uid();await DB.blobPut(ck,res.c);p.cad=ck;if(res.pimg){const ik='pimg_'+uid();await DB.blobPut(ik,res.pimg);p.pimg=ik;p.pimgK=res.pimgK}p.pdfLive=true;closePlanRuntime();PL.data=null;await openPlanRuntime(p);changed();scheduleSave();renderSide();pg.close();
     toast(`התוכנית חיה: ${res.n.toLocaleString()} קווים · לוחצים על כל קו כדי להגדיר אותו`)}catch(e){pg.close();toast('לא הצלחתי: '+e.message)}}
 
 /* ---------- "שלי": the user's own library items (from lines in the drawing / a DWG / a PDF, or from a picture) ----------
