@@ -1065,7 +1065,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='28.12.2026-b';
+const BUILD='28.12.2026-f';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1087,7 +1087,10 @@ const monthTag=(d=new Date())=>`${String(d.getMonth()+1).padStart(2,'0')}/${Stri
 const agoTxt=t=>{const s=(Date.now()-t)/1000;return s<60?'עכשיו':s<3600?`לפני ${Math.round(s/60)} דק'`:s<86400?`לפני ${Math.round(s/3600)} שעות`:`לפני ${Math.round(s/86400)} ימים`};
 const IS_IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const IS_MOB=IS_IOS||/Android|Mobile/i.test(navigator.userAgent);
-const MAX_CANVAS=IS_IOS?9e6:IS_MOB?12e6:30e6;           // safe canvas area (iOS limit ~16.7MP)
+/* safe canvas area (iOS limit ~16.7MP); less on small-memory devices, and much less after a crash (safe mode) */
+const SAFE_MODE=(()=>{try{const v=!!localStorage.getItem('falilo-opening');localStorage.removeItem('falilo-opening');return v}catch(e){return false}})();
+const DEV_MEM=navigator.deviceMemory||(IS_MOB?3:8);
+const MAX_CANVAS=(IS_IOS?9e6:IS_MOB?12e6:30e6)*(DEV_MEM<=2?.5:DEV_MEM<=4?.75:1)*(SAFE_MODE?.4:1);
 const LS={get:(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 /* ---------- geometry (meters) ---------- */
@@ -1184,9 +1187,9 @@ const bgDef=(d=S.drawing)=>1;   /* every plan opens at full strength; the slider
 const byId=id=>objs().find(o=>o.id===id);
 
 /* ---------- undo ---------- */
-function snapshot(){const d=S.drawing;return JSON.stringify({o:d.objects,l:S.project.lib,c:d.ctx,lb:d.labels||{},ly:d.layers||{},cd:d.cad||{}})}
+function snapshot(){const d=S.drawing;return JSON.stringify({o:d.objects,l:S.project.lib,c:d.ctx,lb:d.labels||{},ly:d.layers||{},cd:d.cad||{},mk:d.mask||[],ul:d.ulay||[],au:d.activeUL||null})}
 function pushUndo(){S.undo.push(snapshot());if(S.undo.length>80)S.undo.shift();S.redo=[]}
-function applySnap(s){const v=JSON.parse(s);const d=S.drawing;d.objects=v.o;S.project.lib=v.l;if('c' in v)d.ctx=v.c;d.labels=v.lb||{};d.layers=v.ly||{};d.cad=v.cd||{}}
+function applySnap(s){const v=JSON.parse(s);const d=S.drawing;d.objects=v.o;S.project.lib=v.l;if('c' in v)d.ctx=v.c;d.labels=v.lb||{};d.layers=v.ly||{};d.cad=v.cd||{};if('mk' in v)d.mask=v.mk;if('ul' in v){d.ulay=v.ul;d.activeUL=v.au}}
 function doUndo(){if(!S.undo.length)return;S.redo.push(snapshot());applySnap(S.undo.pop());S.sel.clear();changed()}
 function doRedo(){if(!S.redo.length)return;S.undo.push(snapshot());applySnap(S.redo.pop());S.sel.clear();changed()}
 function mut(fn){pushUndo();fn();changed()}
@@ -1277,9 +1280,13 @@ const DB={db:null,
  async open(){if(this.db)return this.db;const nm=dbName();if(nm!=='falilo5')await claimLegacy(nm);return this.db=await new Promise((r,j)=>{const q=indexedDB.open(nm,1);
    q.onupgradeneeded=()=>{const d=q.result;for(const s of ['projects','drawings','blobs','kv'])if(!d.objectStoreNames.contains(s))d.createObjectStore(s,s==='kv'||s==='blobs'?undefined:{keyPath:'id'})};
    q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)})},
- async tx(store,mode,fn){const db=await this.open();return new Promise((r,j)=>{const t=db.transaction(store,mode);const s=t.objectStore(store);let out;const q=fn(s);if(q)q.onsuccess=()=>{out=q.result};t.oncomplete=()=>r(out);t.onerror=()=>j(t.error);t.onabort=()=>j(t.error)})},
+ async tx(store,mode,fn){const db=await this.open();return new Promise((r,j)=>{const t=db.transaction(store,mode);const s=t.objectStore(store);let out;const q=fn(s);if(q)q.onsuccess=()=>{out=q.result};t.oncomplete=()=>r(out);const fail=()=>j(t.error||new Error('שמירה במכשיר נכשלה ('+store+')'));t.onerror=fail;t.onabort=fail})},
  put(st,v){return this.tx(st,'readwrite',s=>s.put(v))},get(st,id){return this.tx(st,'readonly',s=>s.get(id))},del(st,id){return this.tx(st,'readwrite',s=>s.delete(id))},all(st){return this.tx(st,'readonly',s=>s.getAll())},
- blobPut(k,v){return this.tx('blobs','readwrite',s=>s.put(v,k))},blobGet(k){return this.tx('blobs','readonly',s=>s.get(k))},blobDel(k){return this.tx('blobs','readwrite',s=>s.delete(k))},
+ /* some browsers (Safari, private windows) refuse to store a file or typed arrays: then it is stored as plain bytes */
+ async blobPut(k,v){try{return await this.tx('blobs','readwrite',s=>s.put(v,k))}catch(e){
+   if(v instanceof Blob)return this.tx('blobs','readwrite',s=>s.put({__blob:1,type:v.type,ab:null},k)).then(async()=>{const ab=await v.arrayBuffer();return this.tx('blobs','readwrite',s=>s.put({__blob:1,type:v.type,ab},k))});
+   if(v&&typeof v==='object'&&typeof cadPack==='function'){const ab=await cadPack(v).arrayBuffer();return this.tx('blobs','readwrite',s=>s.put({__cad:1,ab},k))}throw e}},
+ async blobGet(k){const v=await this.tx('blobs','readonly',s=>s.get(k));if(v&&v.__blob)return v.ab?new Blob([v.ab],{type:v.type||''}):null;if(v&&v.__cad)return cadUnpack(new Blob([v.ab]));return v},blobDel(k){return this.tx('blobs','readwrite',s=>s.delete(k))},
  kvSet(k,v){return this.tx('kv','readwrite',s=>s.put(v,k))},kvGet(k){return this.tx('kv','readonly',s=>s.get(k))}};
 
 const PREF=Object.assign({showPage:true,theme:'light',autoXlsx:true,syncDrive:true,syncDir:true,offlineQueue:true,gcid:''},LS.get('falilo5-prefs',{}));
@@ -1444,7 +1451,9 @@ function planK(plan=S.drawing&&S.drawing.plan){if(!plan)return 1;if(plan.kind===
 const planToW=(x,y,plan)=>{const k=planK(plan);return [x*k,y*k]};
 
 async function openPlanRuntime(plan){
-  closePlanRuntime();if(!plan)return;
+  closePlanRuntime();if(!plan)return;try{localStorage.setItem('falilo-opening',String(Date.now()))}catch(e){}
+  try{await openPlanRuntime0(plan)}finally{setTimeout(()=>{try{localStorage.removeItem('falilo-opening')}catch(e){}},4000)}}
+async function openPlanRuntime0(plan){
   const blob=await DB.blobGet(plan.blob);if(!blob)throw new Error('קובץ התוכנית לא נמצא במכשיר');
   if(plan.kind==='pdf'){const pdfjs=await getLib('pdf');
     PL.fileSize=blob.size;await PDF_CLOSING;PL.doc=await pdfjs.getDocument({data:new Uint8Array(await blob.arrayBuffer()),verbosity:0,isEvalSupported:false}).promise;
@@ -1467,7 +1476,8 @@ async function openPlanRuntime(plan){
 }
 /* pdf.js shares one worker: a new document must wait until the previous one has fully closed */
 let PDF_CLOSING=Promise.resolve();const pdfClose=doc=>{if(!doc)return;try{PDF_CLOSING=Promise.all([PDF_CLOSING,Promise.resolve(doc.destroy()).catch(()=>{})])}catch(e){}};
-function closePlanRuntime(){CADV.c=null;CADFOR=null;try{PL.task&&PL.task.cancel()}catch(e){}pdfClose(PL.doc);Object.assign(PL,{doc:null,page:null,vp:null,img:null,over:null,key:null,data:null,vec:null,vecW:null,vecC:null,vecPal:null,vecL:null,vecLay:null,cad:null,task:null,sharp:null,pimg:null})}
+const freeCanvas=c=>{try{if(c&&c.width){c.width=0;c.height=0}}catch(e){}};
+function closePlanRuntime(){freeCanvas(PL.sharp&&PL.sharp.c);freeCanvas(PL.over);try{PL.pimg&&PL.pimg.close&&PL.pimg.close()}catch(e){}CADV.c=null;CADFOR=null;try{PL.task&&PL.task.cancel()}catch(e){}pdfClose(PL.doc);Object.assign(PL,{doc:null,page:null,vp:null,img:null,over:null,key:null,data:null,vec:null,vecW:null,vecC:null,vecPal:null,vecL:null,vecLay:null,cad:null,task:null,sharp:null,pimg:null})}
 
 /* draw background: fast overview immediately, sharp render after a short pause */
 function drawBg(canvas,view,opts={}){
@@ -1483,6 +1493,8 @@ function drawBg(canvas,view,opts={}){
   ctx.setTransform(1,0,0,1,0,0);
   if(PL.sharp&&PL.sharp.s===s&&PL.sharp.ox===ox&&PL.sharp.oy===oy){ctx.drawImage(PL.sharp.c,0,0)}
   else if(plan.kind==='pdf'&&s/PL.overK>1.15&&!opts.noSharp){clearTimeout(PL.timer);PL.timer=setTimeout(()=>sharpRender(canvas,s,ox,oy),220)}
+  /* areas erased from the plan (pictures, scans – anything of the page itself) */
+  const MK=S.drawing.mask;if(MK&&MK.length){ctx.fillStyle='#fff';for(const m of MK)ctx.fillRect(m[0]*s+ox,m[1]*s+oy,(m[2]-m[0])*s,(m[3]-m[1])*s)}
   ctx.globalAlpha=1;
 }
 async function sharpRender(canvas,s,ox,oy){
@@ -1493,7 +1505,7 @@ async function sharpRender(canvas,s,ox,oy){
   const vp=PL.page.getViewport({scale:s});
   PL.task=PL.page.render({canvasContext:ctx,viewport:vp,transform:[1,0,0,1,ox,oy],background:'rgba(0,0,0,0)',annotationMode:LIB.pdf.AnnotationMode.ENABLE});
   try{await PL.task.promise}catch(e){return}
-  PL.sharp={c,s,ox,oy};if(typeof renderStage==='function')renderStage(true);
+  freeCanvas(PL.sharp&&PL.sharp.c);PL.sharp={c,s,ox,oy};if(typeof renderStage==='function')renderStage(true);
 }
 
 /* ---------- reading the PDF: marks, texts, vectors ---------- */
@@ -2601,6 +2613,7 @@ function renderOverlay(){
     if(tmp.k==='rect'){const a=toScr(tmp.a),b=toScr(tmp.b);h+=`<rect x="${Math.min(a[0],b[0])}" y="${Math.min(a[1],b[1])}" width="${Math.abs(b[0]-a[0])}" height="${Math.abs(b[1]-a[1])}" fill="#2563EB14" stroke="#2563EB" stroke-dasharray="6 4"/>`}
     if(tmp.k==='line'){const a=toScr(tmp.a),b=toScr(tmp.b);h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#0B1F33" stroke-width="2" stroke-dasharray="6 4"/><text x="${(a[0]+b[0])/2}" y="${(a[1]+b[1])/2-8}" font-size="13" font-family="IBM Plex Mono" text-anchor="middle" fill="#0B1F33">${fmtM(D(tmp.a,tmp.b))} m</text>`}}
   if(clickPts&&clickPts.length){const pts=[...clickPts,clickPts.hover].filter(Boolean);h+=`<polyline points="${pts.map(p=>toScr(p).join(',')).join(' ')}" fill="none" stroke="${(pipeT(S.typeId)||{}).color}" stroke-width="4" stroke-opacity=".7" stroke-dasharray="8 5"/>`+clickPts.map(p=>{const s=toScr(p);return `<circle cx="${s[0]}" cy="${s[1]}" r="4" fill="#fff" stroke="#0B1F33"/>`}).join('')}
+  if(typeof cadSelSVG==='function')h+=cadSelSVG();
   if(snapMark){const s=toScr(snapMark);h+=`<circle cx="${s[0]}" cy="${s[1]}" r="9" fill="none" stroke="#16A34A" stroke-width="2.5"/>`}
   $('#ov').innerHTML=h;
 }
@@ -2660,7 +2673,7 @@ function onDown(e){CARDMIN=false;if(S.tpOpen){S.tpOpen=false;renderPbar()}
         if(add){if(S.sel.has(o.id)){S.sel.delete(o.id);renderStage();renderCard();return}S.sel.add(o.id)}else if(!S.sel.has(o.id)){S.sel.clear();S.sel.add(o.id)}
         cardFor=S.sel.size===1?o.id:null;const att=[];for(const id of S.sel){const it=byId(id);if(!it||it.t!=='item')continue;for(const q of objs()){if(q.t!=='pipe'||S.sel.has(q.id))continue;[0,q.pts.length-1].forEach(i=>{if(onItemPt(it,q.pts[i]))att.push({pid:q.id,i,iid:it.id,p0:q.pts[i].slice(),nb:(q.pts[i===0?1:i-1]||[]).slice()})})}}
         dragging={k:'moveSel',start:p,id:o.id,moved:false,orig:[...S.sel].map(id=>clone(byId(id))).filter(Boolean),att};renderStage();renderCard();return}
-      {const ch=CADV.c&&cadHit(w,S.env==='desktop'?7:14);if(ch){S.sel.clear();cardFor=null;CADFOR={...ch,w};cadCard();renderStage();return}}CADFOR=null;
+      {RTR=null;const ch=CADV.c&&cadHit(w,S.env==='desktop'?7:14);if(ch){S.sel.clear();cardFor=null;CADFOR={...ch,w};cadCard();renderStage();return}}CADFOR=null;if(plHasPicture()){rasterPick(w).then(ok=>{if(!ok)renderCard()})}
       S.sel.clear();cardFor=null;renderCard();if(e.pointerType==='mouse'){tmp={k:'rect',a:w,b:w,sel:true}}renderStage();return}
     case 'boxsel':case 'erase':tmp={k:'rect',a:w,b:w,sel:S.tool==='boxsel',erase:S.tool==='erase'};if(S.tool==='boxsel'&&!(e.shiftKey||e.ctrlKey))S.sel.clear();return;
     case 'pipe':{if(clickPts){return}tmp={k:'stroke',raw:[w],t0:Date.now(),scr:[p]};const sn=nearestPipePoint(w,16);if(sn){tmp.raw[0]=sn.p;tmp.startSnap=sn}snapMark=sn?sn.p:null;renderStage();return}
@@ -2708,7 +2721,7 @@ function orthoTo(a,w){const dx=w[0]-a[0],dy=w[1]-a[1];const ang=Math.atan2(dy,dx
 async function onUp(e){clearTimeout(lpT);
   const p=ptOf(e);PTR.delete(e.pointerId);hideLoupe();
   if(gesture){if(gesture.k==='pinch'){if(PTR.size<2)gesture=null;return}const g=gesture;gesture=null;
-    if(g.k==='pan'&&!g.moved&&S.tool==='select'){S.sel.clear();cardFor=null;const ch=CADV.c&&g.btn===0&&cadHit(toW(...p),14);if(ch){CADFOR={...ch,w:toW(...p)};cadCard();renderStage();return}CADFOR=null;renderCard();renderStage()}if(g.k==='pan'){saveView();if(g.btn===2&&g.moved)rPanAt=Date.now()}return}
+    if(g.k==='pan'&&!g.moved&&S.tool==='select'){S.sel.clear();cardFor=null;RTR=null;const ch=CADV.c&&g.btn===0&&cadHit(toW(...p),14);if(ch){CADFOR={...ch,w:toW(...p)};cadCard();renderStage();return}CADFOR=null;if(g.btn===0&&plHasPicture()){rasterPick(toW(...p)).then(ok=>{if(!ok){renderCard();renderStage()}});return}renderCard();renderStage()}if(g.k==='pan'){saveView();if(g.btn===2&&g.moved)rPanAt=Date.now()}return}
   const w=toW(...p);if(geoUp())return;
   if(dragging&&dragging.k==='lab'){const dg=dragging;dragging=null;if(!dg.moved)S.undo.pop();else{PAGE_C=null;changed()}return}
   if(dragging){const dg=dragging;dragging=null;snapMark=null;if(dg.k==='vertex'&&!dg.moved&&dg.item){S.undo.pop();S.sel=new Set([dg.item]);cardFor=dg.item;renderStage();renderCard();return}if(dg.k==='vertex'||dg.moved){changed()}renderStage();renderCard();return}
@@ -2723,8 +2736,9 @@ async function onUp(e){clearTimeout(lpT);
       if(S.env==='desktop'||e.pointerType==='mouse'){clickPts=[t.raw[0]];hint('ממשיכים בלחיצות. לחיצה על הנקודה האחרונה או דאבל-קליק מסיימים')}renderStage();return}
     commitStroke(t);return}
   if(t.k==='rect'){const r={x0:Math.min(t.a[0],t.b[0]),y0:Math.min(t.a[1],t.b[1]),x1:Math.max(t.a[0],t.b[0]),y1:Math.max(t.a[1],t.b[1])};
-    if(t.sel){for(const o of objs())if(objEditable(o)&&inRect(o,r))S.sel.add(o.id);
-      BOXCAD=null;if(CADV.c&&S.drawing.plan&&S.drawing.plan.cad){const got=cadInRect(r);if(got.s.length||got.t.length||got.f.length){if(!S.sel.size){CADSEL=got;cardFor=null;renderStage();cadMultiCard();return}BOXCAD=got}}
+    if(t.sel){/* a tap is not a box */if(Math.max(Math.abs(t.a[0]-t.b[0]),Math.abs(t.a[1]-t.b[1]))*S.view.k<6){renderStage();return}for(const o of objs())if(objEditable(o)&&inRect(o,r))S.sel.add(o.id);
+      BOXCAD=null;RTR=null;CADBOX=r;let gotAny=false;if(CADV.c&&S.drawing.plan&&S.drawing.plan.cad){const got=cadInRect(r);if(got.s.length||got.t.length||got.f.length){gotAny=true;if(!S.sel.size){CADSEL=got;cardFor=null;renderStage();cadMultiCard();return}BOXCAD=got}}
+      if(!S.sel.size&&!gotAny&&plHasPicture()){hint('מחפש צנרת בתמונה…');rasterBox(r).then(ok=>{if(!ok)maskOfferCard(r)});renderStage();return}
       cardFor=S.sel.size===1?[...S.sel][0]:null;renderStage();renderCard();return}
     if(t.erase){const d=S.drawing;const sa=toScr(t.a),sb=toScr(t.b);
       if(D(sa,sb)<10){ // a tap: delete the one thing under the finger – an object, or a single structure line
@@ -2829,7 +2843,7 @@ function xformSel(kind,v){const os=[...S.sel].map(byId).filter(o=>o&&objEditable
 /* every delete asks first (undo also brings it back) */
 async function askDel(n,what){return confirmModal(n>1?`למחוק ${n} ${what||'פריטים'}?`:`למחוק את ${what||'הפריט'}?`,'אפשר להחזיר עם "אחורה" (Ctrl+Z)','מחיקה',true)}
 function objWhat(o){return !o?'הפריט':o.t==='pipe'?'הצינור':o.t==='item'?'האביזר':o.t==='text'?'הטקסט':o.t==='dim'?'המידה':o.t==='photo'?'התמונה':o.t==='line'?(o.kind==='wall'?'הקיר':'הקו'):o.t==='sym'?'הסמל':'הפריט'}
-async function delSel(){if(!S.sel.size)return;const n=S.sel.size;if(!(await askDel(n,n>1?'פריטים':objWhat(byId([...S.sel][0])))))return;mut(()=>{S.drawing.objects=objs().filter(o=>!S.sel.has(o.id));S.sel.clear();cardFor=null})}
+async function delSel(){if(!S.sel.size)return;{const lk=[...S.sel].filter(id=>{const o=byId(id);return o&&layLocked(layerOf(o))});if(lk.length){lk.forEach(id=>S.sel.delete(id));toast(`${lk.length} פריטים בשכבה נעולה – לא נמחקו`);if(!S.sel.size){renderStage();renderCard();return}}}const n=S.sel.size;if(!(await askDel(n,n>1?'פריטים':objWhat(byId([...S.sel][0])))))return;mut(()=>{S.drawing.objects=objs().filter(o=>!S.sel.has(o.id));S.sel.clear();cardFor=null})}
 
 /* ---------- object card (next to the selection) ---------- */
 function renderCard(){const host=$('#cardHost');if(!host)return;
@@ -3767,6 +3781,7 @@ async function planCrop(lay,dpi){const d=S.drawing;if(!d.plan||!SH.showCtx)retur
   else if(cad&&cad.segs)cadPaper(x,cad,{wx0,wy0,kM,px,s,W,H});
   else if(PL.page){const sc=W/((wx1-wx0)/kM);const vp=PL.page.getViewport({scale:sc});await PL.page.render({canvasContext:x,viewport:vp,transform:[1,0,0,1,-(wx0/kM)*sc,-(wy0/kM)*sc],annotationMode:LIB.pdf.AnnotationMode.DISABLE}).promise}
   else if(PL.img){const k=PL.overK/kM;x.drawImage(PL.img,wx0*k,wy0*k,(wx1-wx0)*k,(wy1-wy0)*k,0,0,W,H)}
+  /* areas erased from the plan */{const sc=W/((wx1-wx0)/kM);x.save();x.fillStyle='#fff';for(const m of d.mask||[])x.fillRect((m[0]-wx0/kM)*sc,(m[1]-wy0/kM)*sc,(m[2]-m[0])*sc,(m[3]-m[1])*sc);x.restore()}
   // gray and light, so the pipes stand out but every line of the plan stays exact (a DWG stays dark and clear)
   const GF=d.plan.cad?Math.max(.62,Math.min(1,(d.bgAlpha??1))*.92):.62;
   if(!d.plan.cad){const id=x.getImageData(0,0,W,H),a=id.data;for(let i=0;i<a.length;i+=4){const g=.3*a[i]+.59*a[i+1]+.11*a[i+2];const v=255-(255-g)*GF;a[i]=a[i+1]=a[i+2]=v}x.putImageData(id,0,0)}   /* DWG keeps its own colours, like the original sheet */
@@ -5182,6 +5197,7 @@ async function boot(){
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 }
 window.addEventListener('DOMContentLoaded',()=>boot().catch(e=>{console.error(e);toast('שגיאה בהפעלה: '+e.message,8000)}));
+if(SAFE_MODE)setTimeout(()=>{try{toast('האתר נסגר בפעם הקודמת בזמן פתיחת תוכנית – פתחתי במצב חסכוני (תצוגה פחות חדה, בלי קריסות)',7000)}catch(e){}},2500);
 window.addEventListener('error',e=>{console.error(e.error||e.message);errLog(e.message||String(e.error),e.error&&e.error.stack)});
 window.addEventListener('unhandledrejection',e=>{const r=e.reason;errLog(r&&r.message||String(r),r&&r.stack)});
 /* local error log (last 30) – the user can send it with one tap */
@@ -5580,17 +5596,25 @@ function cadMarks(x,tf){const pl=S.drawing&&S.drawing.plan;if(!pl||!pl.pdfLive||
 /* editor overview + sharp rendering from the file itself */
 function cadOverview(){const c=CADV.c;if(!c||!PL.vp)return;const k=PL.overK||1;const cv=PL.over&&PL.over.getContext?PL.over:document.createElement('canvas');cv.width=Math.floor(PL.vp.width*k);cv.height=Math.floor(PL.vp.height*k);
   const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);if(PL.pimg)x.drawImage(PL.pimg,0,0,PL.vp.width*k,PL.vp.height*k);cadDraw(x,{sc:k,ox:0,oy:0},null,{lw:1});cadMarks(x,{sc:k,ox:0,oy:0});PL.over=cv;PL.sharp=null;CADV.sig=cadSig()}
-function cadSharp(canvas,s,ox,oy){const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);   /* covers the blurred overview underneath */
-  const win=[(-ox)/s,(-oy)/s,(c.width-ox)/s,(c.height-oy)/s];if(PL.pimg)x.drawImage(PL.pimg,ox,oy,PL.vp.width*s,PL.vp.height*s);cadDraw(x,{sc:s,ox,oy},win,{lw:Math.max(1,(window.devicePixelRatio||1)*.9)});cadMarks(x,{sc:s,ox,oy});PL.sharp={c,s,ox,oy};renderStage(true)}
+/* a live PDF's pictures, drawn again from the PDF at the zoom shown (the stored copy is small and blurs when zoomed) */
+let PIMG_JOB=0;
+async function pimgSharp(w,h,s,ox,oy){const job=++PIMG_JOB;const pdfjs=LIB.pdf;if(!PL.page||!pdfjs)return null;const c=document.createElement('canvas');c.width=w;c.height=h;const real=c.getContext('2d');const fns=new Map();
+  const skip={fill:1,stroke:1,fillRect:1,strokeRect:1,fillText:1,strokeText:1};const proxy=new Proxy(real,{get(t,k){const v=t[k];if(typeof v!=='function')return v;let f=fns.get(k);if(!f){const b=v.bind(t);f=skip[k]?()=>{}:b;fns.set(k,f)}return f},set(t,k,v){t[k]=v;return true}});
+  try{await PL.page.render({canvasContext:proxy,viewport:PL.page.getViewport({scale:s}),transform:[1,0,0,1,ox,oy],annotationMode:pdfjs.AnnotationMode.DISABLE}).promise}catch(e){return null}
+  return job===PIMG_JOB?c:null}
+function cadSharp(canvas,s,ox,oy,imgs){const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);   /* covers the blurred overview underneath */
+  const win=[(-ox)/s,(-oy)/s,(c.width-ox)/s,(c.height-oy)/s];if(imgs)x.drawImage(imgs,0,0);else if(PL.pimg){x.drawImage(PL.pimg,ox,oy,PL.vp.width*s,PL.vp.height*s);
+    /* zoomed past the stored copy → redraw the pictures sharp, then draw again */if(s>(S.drawing.plan.pimgK||1)*1.3)pimgSharp(c.width,c.height,s,ox,oy).then(im=>{if(im&&PL.sharp&&PL.sharp.s===s&&PL.sharp.ox===ox&&PL.sharp.oy===oy)cadSharp(canvas,s,ox,oy,im)})}cadDraw(x,{sc:s,ox,oy},win,{lw:Math.max(1,(window.devicePixelRatio||1)*.9)});cadMarks(x,{sc:s,ox,oy});if(PL.sharp&&PL.sharp.c!==c)freeCanvas(PL.sharp.c);PL.sharp={c,s,ox,oy};renderStage(true)}
 function cadRefresh(){if(!CADV.c)return;cadApplyDel();cadOverview();renderStage()}
 _onChanged.push(()=>{if(CADV.c&&cadSig()!==CADV.sig){cadApplyDel();cadOverview()}});
 /* nearest background line / text / block under a point (world metres) */
-function cadHit(w,tolPx){const c=CADV.c;if(!c||layHidden('plan'))return null;const kM=planK(S.drawing.plan);const p=[w[0]/kM,w[1]/kM];const tol=tolPx/S.view.k/kM;
+function cadHit(w,tolPx){const c=CADV.c;if(!c||layHidden('plan'))return null;const kM=planK(S.drawing.plan);const p=[w[0]/kM,w[1]/kM];if(inMask(p))return null;const tol=tolPx/S.view.k/kM;
   const ins=c.inserts||[];let bi=null,bd=tol*1.4;for(let i=0;i<ins.length;i++){if(cadHidden(CADV.ili[i]))continue;const d=Math.hypot(ins[i].x-p[0],ins[i].y-p[1]);if(d<bd){bd=d;bi=i}}if(bi!=null)return {k:'ins',i:bi,lay:CADV.ili[bi]};
   const T=c.texts||[];const dT=new Set(cadState().delT||[]);for(let i=0;i<T.length;i++){if(dT.has(i)||cadHidden(CADV.tli[i]))continue;const t=T[i];const L=Math.max(t.h,String(t.s).length*t.h*.6);const ca=Math.cos(t.rot||0),sa=Math.sin(t.rot||0);
     const u=(p[0]-t.x)*ca+(p[1]-t.y)*sa,v=-(p[0]-t.x)*sa+(p[1]-t.y)*ca;const u0=t.al==='center'?-L/2:t.al==='right'?-L:0;if(u>=u0-tol&&u<=u0+L+tol&&v>=-t.h*1.2-tol&&v<=t.h*.4+tol)return {k:'txt',i,lay:CADV.tli[i]}}
   const {cs,GW,cnt,idx}=CADV;const P=c.segs;let best=null,bd2=tol;const a0=Math.floor((p[0]-tol)/cs),a1=Math.floor((p[0]+tol)/cs),b0=Math.floor((p[1]-tol)/cs),b1=Math.floor((p[1]+tol)/cs);
   for(let b=Math.max(0,b0);b<=b1&&b<CADV.GH;b++)for(let a=Math.max(0,a0);a<=a1&&a<GW;a++){const cc=a+b*GW;for(let t=cnt[cc];t<cnt[cc+1];t++){const j=idx[t];if(CADV.del[j]||cadHidden(c.lix[j]))continue;const q=projSeg(p,[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]);const d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<bd2){bd2=d;best=j}}}
+  if(best==null){const f=cadHitFill(p,tol);if(f)return f}
   for(const j of CADV.long||[]){if(CADV.del[j]||cadHidden(c.lix[j]))continue;const q=projSeg(p,[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]);const d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<bd2){bd2=d;best=j}}
   return best!=null?{k:'seg',i:best,lay:c.lix[best]}:null}
 function cadNearPt(w,tolW){const c=CADV.c;if(!c)return null;const kM=planK(S.drawing.plan);const p=[w[0]/kM,w[1]/kM],tol=tolW/kM;const {cs,GW,cnt,idx}=CADV;const P=c.segs;let best=null,bd=tol;
@@ -5613,6 +5637,7 @@ function cadToLines(ids){if(!ids||!ids.length)return [];const c=CADV.c,P=c.segs,
 /* ---------- click on the background: what it is, which layer, and what can be done ---------- */
 let CADFOR=null;
 function cadCard(){const host=$('#cardHost');const h=CADFOR;const c=CADV.c;if(!host||!h||!c){return false}
+  if(h.k==='fills'){CADSEL={s:[],t:[],f:h.f};CADFOR=null;cadMultiCard();renderStage();return true}
   const L=h.lay;const nm=(c.names||[])[L]||'שכבה';const st=cadLayOf(L);const what=h.k==='seg'?'קו מהתוכנית':h.k==='txt'?'טקסט מהתוכנית':'בלוק מהתוכנית';
   let body='';if(h.k==='txt'){const t=c.texts[h.i];const ed=(cadState().txt||{})[h.i];body=`<div class="kv"><small>הטקסט</small><input id="cadTxt" value="${esc(ed!=null?ed:t.s)}"></div>`}
   if(h.k==='ins'){const q=c.inserts[h.i];const map=(PREF.blockMap||{})[q.name];const same=c.inserts.filter(x=>x.name===q.name).length;
@@ -5672,6 +5697,17 @@ function toggleFull(){const de=document.documentElement;const on=document.fullsc
 function toggleFocus(){document.body.classList.toggle('focusmode');if(document.body.classList.contains('focusmode')&&IS_IOS&&!navigator.standalone)toast('באייפון: להוספה למסך הבית (שיתוף ← הוספה למסך הבית) לקבלת מסך מלא אמיתי',5000);setTimeout(()=>{try{renderStage()}catch(_){}},60)}
 document.addEventListener('click',e=>{if(e.target.closest('[data-a=fullscr]'))toggleFull();if(e.target.closest('[data-a=focusm]'))toggleFocus()});
 
+/* filled areas and letters can be picked too: inside the shape, or near it */
+function cadFillBoxes(){const c=CADV.c;if(CADV.fbb&&CADV.fbb.c===c)return CADV.fbb.b;const F=c.fills||[];const b=new Float32Array(F.length*4);F.forEach((f,i)=>{let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;for(const l of f.loops)for(const q of l){if(q[0]<x0)x0=q[0];if(q[0]>x1)x1=q[0];if(q[1]<y0)y0=q[1];if(q[1]>y1)y1=q[1]}b.set([x0,y0,x1,y1],i*4)});CADV.fbb={c,b};return b}
+function cadHitFill(p,tol){const c=CADV.c,F=c.fills||[];if(!F.length)return null;const B=cadFillBoxes();const dF=CADV.delF||new Set();let best=-1,ba=1e30;
+  const inPoly=(f)=>{let ins=false;for(const l of f.loops)for(let i=0,j=l.length-1;i<l.length;j=i++){const a=l[i],b=l[j];if(((a[1]>p[1])!==(b[1]>p[1]))&&(p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1]+1e-12)+a[0]))ins=!ins}return ins};
+  for(let i=0;i<F.length;i++){if(dF.has(i)||cadHidden(CADV.fli[i]))continue;const x0=B[i*4],y0=B[i*4+1],x1=B[i*4+2],y1=B[i*4+3];if(p[0]<x0-tol||p[0]>x1+tol||p[1]<y0-tol||p[1]>y1+tol)continue;const ar=(x1-x0)*(y1-y0);
+    const small=Math.max(x1-x0,y1-y0)<tol*3;if((small||inPoly(F[i]))&&ar<ba){ba=ar;best=i}}
+  if(best<0)return null;const out=[best];
+  /* a letter → the whole word / label it belongs to */
+  if(F[best].glyph){const h=Math.max(B[best*4+3]-B[best*4+1],B[best*4+2]-B[best*4],1e-6);const seen=new Set(out),q=[best];while(q.length&&out.length<400){const k=q.pop();const kx0=B[k*4],ky0=B[k*4+1],kx1=B[k*4+2],ky1=B[k*4+3];const g=h*.55;
+      for(let i=0;i<F.length;i++){if(seen.has(i)||!F[i].glyph||dF.has(i))continue;if(B[i*4]>kx1+g||B[i*4+2]<kx0-g||B[i*4+1]>ky1+g||B[i*4+3]<ky0-g)continue;seen.add(i);out.push(i);q.push(i)}}}
+  return {k:'fills',f:out,lay:CADV.fli[best]}}
 function cadHitSeg(w){const c=CADV.c;const kM=planK(S.drawing.plan);const p=[w[0]/kM,w[1]/kM];const tol=14/S.view.k/kM;const {cs,GW,cnt,idx}=CADV;const P=c.segs;let best=null,bd=tol;const a=Math.floor(p[0]/cs),b=Math.floor(p[1]/cs);
   for(let y=b-1;y<=b+1;y++)for(let x=a-1;x<=a+1;x++){if(x<0||y<0||x>=GW||y>=CADV.GH)continue;const cc=x+y*GW;for(let t=cnt[cc];t<cnt[cc+1];t++){const j=idx[t];if(CADV.del[j])continue;const q=projSeg(p,[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]);const d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<bd){bd=d;best=j}}}for(const j of CADV.long||[]){if(CADV.del[j])continue;const q=projSeg(p,[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]);const d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<bd){bd=d;best=j}}return best}
 
@@ -5720,13 +5756,23 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-ulac
   if(t.dataset.ulmenu){const l=ulList().find(x=>x.id===t.dataset.ulmenu);if(!l)return;menu(t,[{t:'שינוי שם',icon:'pen',fn:async()=>{const n=await promptModal('שם השכבה',l.name);if(n&&n.trim()){mut(()=>{l.name=n.trim()});renderSide()}}},{t:'בחירת כל מה שבשכבה',icon:'selall',fn:()=>{S.sel=new Set(objs().filter(o=>o.ul===l.id).map(o=>o.id));cardFor=null;renderStage();renderCard()}},'-',
       {t:'מחיקת השכבה (הפריטים נשארים)',icon:'trash',danger:true,fn:async()=>{if(!await confirmModal(`למחוק את השכבה "${l.name}"?`,'הפריטים שבה לא נמחקים – הם חוזרים לשכבה לפי הסוג שלהם.','מחיקה',true))return;mut(()=>{d.ulay=d.ulay.filter(x=>x.id!==l.id);for(const o of objs())if(o.ul===l.id)delete o.ul;if(d.activeUL===l.id)d.activeUL=null});renderSide();renderStage()}}])}});
 /* ---------- many DWG lines at once (box selection): define them together ---------- */
-let CADSEL=null;
+let CADSEL=null,CADBOX=null;
+/* what is picked from the plan is shown in orange (one element or a whole box) */
+let CADHL=null;
+function cadSelSVG(){const rs=typeof rasterSVG==='function'?rasterSVG():'';return rs+cadSelSVG0()}
+function cadSelSVG0(){const c=CADV.c;if(!c||!S.drawing||!S.drawing.plan)return '';const kM=planK(S.drawing.plan);const P=c.segs;let segs=null,fl=null,txt=null;
+  if(CADSEL){segs=CADSEL.s;fl=CADSEL.f||[];txt=CADSEL.t||[]}else if(CADFOR){if(CADFOR.k==='seg'){if(!CADHL||CADHL.i!==CADFOR.i||CADHL.c!==c)CADHL={i:CADFOR.i,c,ids:cadChain(CADFOR.i)};segs=CADHL.ids}else if(CADFOR.k==='txt')txt=[CADFOR.i]}
+  if(!segs&&!fl&&!txt)return '';const S2=w=>toScr([w[0]*kM,w[1]*kM]);let d='';const lim=60000;let n=0;
+  for(const j of segs||[]){if(++n>lim)break;const a=S2([P[j*4],P[j*4+1]]),b=S2([P[j*4+2],P[j*4+3]]);d+=`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`}
+  let fd='';for(const i of fl||[]){const f=c.fills[i];if(!f)continue;for(const l of f.loops){if(++n>lim)break;fd+='M'+l.map(q=>S2(q).map(v=>v.toFixed(1)).join(' ')).join('L')+'Z'}}
+  let tx='';for(const i of txt||[]){const t=(c.texts||[])[i];if(!t)continue;const p=S2([t.x,t.y]);const L=Math.max(t.h,String(t.s).length*t.h*.6)*kM*S.view.k;tx+=`<rect x="${p[0]-2}" y="${p[1]-t.h*kM*S.view.k*1.2}" width="${L+4}" height="${t.h*kM*S.view.k*1.5}" fill="#F59E0B" fill-opacity=".18" stroke="#F59E0B" stroke-width="1.5"/>`}
+  return (d?`<path d="${d}" fill="none" stroke="#F59E0B" stroke-width="5" stroke-opacity=".45" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#B45309" stroke-width="1.6"/>`:'')+(fd?`<path d="${fd}" fill="#F59E0B" fill-opacity=".35" fill-rule="evenodd" stroke="#B45309" stroke-width="1.2"/>`:'')+tx}
 const CADNAME=()=>S.drawing&&S.drawing.plan&&S.drawing.plan.pdfLive?'PDF':'DWG';
-function cadMultiCard(){const host=$('#cardHost');const s=CADSEL;if(!host||!s)return;const c=CADV.c;const lays=new Map();for(const j of s.s){const L=c.lix[j];lays.set(L,(lays.get(L)||0)+1)}
+function cadMultiCard(){const host=$('#cardHost');const s=CADSEL;if(!host||!s)return;const onlyF=!s.s.length;const c=CADV.c;const lays=new Map();for(const j of s.s){const L=c.lix[j];lays.set(L,(lays.get(L)||0)+1)}
   host.innerHTML=`<div class="card selbar" style="top:12px;right:50%;transform:translateX(50%);width:auto;max-width:94%;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between;gap:10px"><b style="font-size:15px">נבחרו מהתוכנית: ${s.s.length} קווים${s.t.length?' · '+s.t.length+' טקסטים':''}${s.f&&s.f.length?' · '+s.f.length+' מילויים ואותיות':''}</b><button class="btn sm icon" data-cm="x" aria-label="ביטול בחירה">${ic('close')}</button></div>
     <div style="font-size:12.5px;color:var(--muted)">שכבות ה-${CADNAME()}: ${[...lays].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([L,n])=>`<span dir="ltr">${esc((c.names||[])[L]||'')}</span> (${n})`).join(' · ')}</div>
-    <div class="row" style="flex-wrap:wrap;gap:8px"><select class="f" id="cmPipe" style="width:auto;min-height:38px"><option value="">להגדיר כצינור…</option>${lib().pipes.map(p=>`<option value="${p.id}">${esc((p.mat?p.mat+' ':'')+(p.dia?diaTxt(p.dia):p.name))}</option>`).join('')}</select>
-      <select class="f" id="cmItem" style="width:auto;min-height:38px"><option value="">להגדיר כאביזר / שוחה…</option>${lib().items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select><button class="btn sm" data-cm="lines">${ic('pen')}להפוך לקווים שלנו</button><button class="btn sm" data-cm="walls">קירות</button><select class="f" id="cmUl" style="width:auto;min-height:38px"><option value="">לשכבה שלי…</option>${ulList().map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('')}<option value="+">+ שכבה חדשה…</option></select><button class="btn sm" data-cm="lib">${ic('plus')}שמירה לספרייה</button><button class="btn sm danger" data-cm="del">${ic('trash')}מחיקה</button></div>
+    <div class="row" style="flex-wrap:wrap;gap:8px">${onlyF?'':`<select class="f" id="cmPipe" style="width:auto;min-height:38px"><option value="">להגדיר כצינור…</option>${lib().pipes.map(p=>`<option value="${p.id}">${esc((p.mat?p.mat+' ':'')+(p.dia?diaTxt(p.dia):p.name))}</option>`).join('')}</select>`}
+      <select class="f" id="cmItem" style="width:auto;min-height:38px"><option value="">להגדיר כאביזר / שוחה…</option>${lib().items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select>${onlyF?'':`<button class="btn sm" data-cm="lines">${ic('pen')}להפוך לקווים שלנו</button><button class="btn sm" data-cm="walls">קירות</button><select class="f" id="cmUl" style="width:auto;min-height:38px"><option value="">לשכבה שלי…</option>${ulList().map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('')}<option value="+">+ שכבה חדשה…</option></select>`}<button class="btn sm" data-cm="lib">${ic('plus')}שמירה לספרייה</button><button class="btn sm danger" data-cm="del">${ic('trash')}מחיקה</button>${typeof plHasPicture==='function'&&plHasPicture()&&CADBOX?`<button class="btn sm" data-a="rtbox">לחפש צנרת בתמונה באזור</button><button class="btn sm danger" data-a="maskbox">למחוק גם את התמונה באזור</button>`:''}</div>
     <div style="font-size:12px;color:var(--muted)">מה שמגדירים כאן הופך לפריטים שלנו (נספרים בכתב הכמויות) ונכנס לשכבה שבוחרים – בנפרד משכבות מהתוכנית.</div></div>`}
 /* DWG lines → one item (manhole, drain, fixture…) at the middle of what was picked; the lines leave the plan */
 function cadToItem(ids,itemId,tids,fids){const lines=cadToLines(ids);let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;const add=p=>{x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])};for(const l of lines)for(const p of (l.pts||[l.a,l.b]))add(p);
@@ -5780,7 +5826,7 @@ async function pdfGlyphFills(data,pageNo,onProg){const pdfjs=await getLib('pdf')
     if(!GLYPH_PATCHED&&fonts.size){for(const nm of fonts){let fo=null;try{fo=page.commonObjs.get(nm)}catch(e){}if(fo&&fo.getPathGenerator){const P=Object.getPrototypeOf(fo);const orig=P.getPathGenerator;P.getPathGenerator=function(objs,ch){const g=orig.call(this,objs,ch);return (c,size)=>{GREC.on++;try{g(c,size)}finally{GREC.on--}}};GLYPH_PATCHED=true;break}}}
     /* one pass gives the letters (as outlines) and a picture of only the images in the page (scans, Revit hatches, logos).
        the canvas is kept within what phones allow */
-    const K=Math.min(2,Math.sqrt((IS_MOB?6e6:14e6)/(vp.width*vp.height)),4096/Math.max(vp.width,vp.height));const rvp=page.getViewport({scale:K});
+    const K=Math.min(2,Math.sqrt((IS_MOB?6e6:14e6)*(SAFE_MODE?.4:1)*(DEV_MEM<=4?.7:1)/(vp.width*vp.height)),4096/Math.max(vp.width,vp.height));const rvp=page.getViewport({scale:K});
     const cv=document.createElement('canvas');cv.width=Math.max(1,Math.ceil(rvp.width));cv.height=Math.max(1,Math.ceil(rvp.height));const real=cv.getContext('2d');const out=[];let nImg=0;
     const T=(x,y)=>{const m=real.getTransform();return [(m.a*x+m.c*y+m.e)/K,(m.b*x+m.d*y+m.f)/K]};let last=null;
     const rec={moveTo(x,y){if(GREC.on){GREC.cur=[T(x,y)];GREC.loops.push(GREC.cur);last=[x,y]}},lineTo(x,y){if(GREC.on&&GREC.cur){GREC.cur.push(T(x,y));last=[x,y]}},
@@ -5857,6 +5903,81 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a=se
   if(b.dataset.cm==='lib'&&CADSEL){const s=CADSEL;const lines=cadToLines(s.s);const polys=lines.map(l=>l.pts||[l.a,l.b]);const kM=planK(S.drawing.plan);for(const i of (s.f||[]))for(const lp of CADV.c.fills[i].loops)polys.push(lp.map(q=>[q[0]*kM,q[1]*kM]));
     await mySaveModal(polys,(it,c)=>{const d=S.drawing;pushUndo();cadMergeDel(s.s);d.cad=d.cad||{};if(s.t.length)d.cad.delT=[...new Set([...(d.cad.delT||[]),...s.t])];if(s.f&&s.f.length)d.cad.delF=[...new Set([...(d.cad.delF||[]),...s.f])];const o={id:uid(),t:'sym',sid:it.id,x:c[0],y:c[1],rot:0};objs().push(o);changed();scheduleSave();CADSEL=null;$('#cardHost').innerHTML='';S.sel=new Set([o.id]);cardFor=o.id;renderStage();renderCard()})}});
 setTimeout(()=>{myLibInit().then(()=>{try{if(S.drawing){renderStage();renderPbar()}}catch(e){}})},0);
+
+/* ---------- pipes that exist only as a picture (Revit / scans): traced from the pixels ----------
+   click a pipe in the picture → its centre line is found by colour → define it as a pipe like any line */
+async function planWindowCanvas(x0,y0,x1,y1,maxPx){const pl=S.drawing.plan;if(!PL.page||!LIB.pdf)return null;const s=Math.min(maxPx/(x1-x0),maxPx/(y1-y0),10);const w=Math.max(8,Math.ceil((x1-x0)*s)),h=Math.max(8,Math.ceil((y1-y0)*s));const ox=-x0*s,oy=-y0*s;
+  let c;if(pl.pdfLive){const job=PIMG_JOB;c=await pimgSharp(w,h,s,ox,oy);PIMG_JOB=Math.max(PIMG_JOB,job);if(!c){/* job overtaken: render once more for us */c=await pimgSharp(w,h,s,ox,oy)}}
+  else{c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);try{await PL.page.render({canvasContext:x,viewport:PL.page.getViewport({scale:s}),transform:[1,0,0,1,ox,oy],annotationMode:LIB.pdf.AnnotationMode.DISABLE}).promise}catch(e){return null}}
+  return c?{c,s,x0,y0,w,h}:null}
+/* thin a mask to 1-pixel centre lines (Zhang–Suen), only inside its box */
+function skel(M,w,h,bx){const [x0,y0,x1,y1]=bx;let ch=true;const del=[];const at=(x,y)=>(x<0||y<0||x>=w||y>=h)?0:M[y*w+x];
+  while(ch){ch=false;for(let pass=0;pass<2;pass++){del.length=0;for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if(!M[y*w+x])continue;const p2=at(x,y-1),p3=at(x+1,y-1),p4=at(x+1,y),p5=at(x+1,y+1),p6=at(x,y+1),p7=at(x-1,y+1),p8=at(x-1,y),p9=at(x-1,y-1);
+      const B=p2+p3+p4+p5+p6+p7+p8+p9;if(B<2||B>6)continue;const A=(!p2&&p3)+(!p3&&p4)+(!p4&&p5)+(!p5&&p6)+(!p6&&p7)+(!p7&&p8)+(!p8&&p9)+(!p9&&p2);if(A!==1)continue;
+      if(pass===0?(p2*p4*p6||p4*p6*p8):(p2*p4*p8||p2*p6*p8))continue;del.push(y*w+x)}if(del.length){ch=true;for(const i of del)M[i]=0}}}}
+/* centre-line pixels → polylines (split at crossings), short spurs dropped */
+function skelLines(M,w,h,bx,minLen){const [x0,y0,x1,y1]=bx;const N=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[-1,-1],[1,-1]];const on=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&M[y*w+x];
+  const deg=(x,y)=>{let n=0;for(const [dx,dy] of N)if(on(x+dx,y+dy))n++;return n};const seen=new Uint8Array(w*h);const out=[];
+  /* walk on, always taking the neighbour that keeps the direction best (staircase pixels of a slanted line don't break it) */
+  const walk=(sx,sy)=>{const pl=[[sx,sy]];seen[sy*w+sx]=1;let x=sx,y=sy,ddx=0,ddy=0;for(;;){let bx2=-1,by2=-1,bs=-9;for(const [dx,dy] of N){const X=x+dx,Y=y+dy;if(!on(X,Y)||seen[Y*w+X])continue;const sc=(ddx||ddy)?(dx*ddx+dy*ddy)/Math.hypot(dx,dy)/Math.hypot(ddx,ddy):(dx&&dy?0:.1);if(sc>bs){bs=sc;bx2=X;by2=Y}}
+      if(bx2<0||bs<-.2)break;/* mark the other neighbours of a corner as used too, so they don't start stubs */for(const [dx,dy] of N){const X=x+dx,Y=y+dy;if(on(X,Y)&&!seen[Y*w+X]&&Math.abs(X-bx2)<=1&&Math.abs(Y-by2)<=1&&deg(X,Y)<=2)seen[Y*w+X]=1}
+      ddx=ddx*.6+(bx2-x);ddy=ddy*.6+(by2-y);x=bx2;y=by2;seen[y*w+x]=1;pl.push([x,y])}return pl};
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if(M[y*w+x]&&!seen[y*w+x]&&deg(x,y)===1){const pl=walk(x,y);if(pl.length>=minLen)out.push(pl)}}
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if(M[y*w+x]&&!seen[y*w+x]){const pl=walk(x,y);if(pl.length>=minLen)out.push(pl)}}return out}
+/* the traced lines from a window: either the connected piece under a pixel, or every pixel of a colour */
+function traceColor(W,col,seed,tol){const {c,w,h}=W;const D=c.getContext('2d').getImageData(0,0,w,h).data;const [th,ts]=rgb2hsv(...col);
+  /* same hue (shading of the same pipe stays in), then small gaps (outlines, crossings) are closed */
+  const C0=new Uint8Array(w*h);for(let i=0;i<w*h;i++){if(D[i*4+3]<60)continue;const [hh,ss,vv]=rgb2hsv(D[i*4],D[i*4+1],D[i*4+2]);if(ss<Math.max(.22,ts*.45)||vv<.18)continue;let dh=Math.abs(hh-th);if(dh>180)dh=360-dh;if(dh<=tol)C0[i]=1}
+  const R=2;const CM=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!C0[y*w+x])continue;for(let dy=-R;dy<=R;dy++){const Y=y+dy;if(Y<0||Y>=h)continue;for(let dx=-R;dx<=R;dx++){const X=x+dx;if(X>=0&&X<w)CM[Y*w+X]=1}}}
+  const M=new Uint8Array(w*h);let x0=w,y0=h,x1=0,y1=0,n=0;const ok=i=>CM[i]===1;
+  if(seed){const st=[seed[1]*w+seed[0]];if(!ok(st[0]))return null;CM[st[0]]=2;M[st[0]]=1;while(st.length&&n<4e6){const i=st.pop();n++;const x=i%w,y=(i/w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;for(const j of [i-1,i+1,i-w,i+w,i-w-1,i-w+1,i+w-1,i+w+1]){if(j<0||j>=w*h||M[j]||Math.abs((j%w)-x)>1)continue;if(CM[j]){M[j]=1;st.push(j)}}}}
+  else for(let i=0;i<w*h;i++)if(CM[i]){M[i]=1;n++;const x=i%w,y=(i/w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  if(n<12)return null;const bx=[Math.max(0,x0-1),Math.max(0,y0-1),Math.min(w-1,x1+1),Math.min(h-1,y1+1)];const area=n;skel(M,w,h,bx);let sk=0;for(let y=bx[1];y<=bx[3];y++)for(let x=bx[0];x<=bx[2];x++)sk+=M[y*w+x];
+  const thick=Math.max(1,area/Math.max(1,sk)-2*R);const lines=skelLines(M,w,h,bx,Math.max(4,Math.round(thick*2)));const kM=planK(S.drawing.plan);
+  const toW=p=>[(W.x0+p[0]/W.s)*kM,(W.y0+p[1]/W.s)*kM];return {lines:lines.map(pl=>rdp(pl,1.3).map(toW)).filter(pl=>pl.length>1),thick:thick/W.s*kM}}
+const plHasPicture=()=>{const p=S.drawing&&S.drawing.plan;return !!(p&&p.kind==='pdf'&&PL.page&&(!p.cad||p.pimg))};
+let RTR=null;/* last traced result shown on the plan */
+async function rasterPick(w){if(!plHasPicture())return false;const kM=planK(S.drawing.plan);const p=[w[0]/kM,w[1]/kM];if(inMask(p))return false;
+  /* the visible area (a little more), at about 3 px per pipe width */
+  const r=SV.getBoundingClientRect();const a=toW(0,0),b=toW(r.width,r.height);const x0=Math.max(0,Math.min(a[0],b[0])/kM),y0=Math.max(0,Math.min(a[1],b[1])/kM),x1=Math.min(PL.vp.width,Math.max(a[0],b[0])/kM),y1=Math.min(PL.vp.height,Math.max(a[1],b[1])/kM);
+  const W=await planWindowCanvas(x0,y0,x1,y1,IS_MOB?1600:2400);if(!W)return false;const sx=Math.round((p[0]-x0)*W.s),sy=Math.round((p[1]-y0)*W.s);if(sx<0||sy<0||sx>=W.w||sy>=W.h)return false;
+    const X=W.c.getContext('2d');let best=null;const rad=Math.max(3,Math.ceil(9*W.s/(S.view.k*kM)));const bx0=Math.max(0,sx-rad),by0=Math.max(0,sy-rad),bw=Math.min(W.w-bx0,2*rad+1),bh=Math.min(W.h-by0,2*rad+1);const D=X.getImageData(bx0,by0,bw,bh).data;
+  /* the most coloured pixel near the click (closest wins between equals) is the pipe */
+  for(let i=0;i<bw*bh;i++){if(D[i*4+3]<60)continue;const [hh,ss,vv]=rgb2hsv(D[i*4],D[i*4+1],D[i*4+2]);const px=bx0+i%bw,py=by0+((i/bw)|0);const sc=ss*vv-Math.hypot(px-sx,py-sy)/rad*.15;if(ss*vv>.18&&(!best||sc>best.sc))best={sc,col:[D[i*4],D[i*4+1],D[i*4+2]],x:px,y:py}}
+  if(!best)return false;const all=traceColor(W,best.col,null,24);if(!all||!all.lines.length)return false;
+  /* the line under the click, then every line of the same colour that continues it across a gap (fittings, crossings, labels) */
+  const L=all.lines;const dSeg=(q,pl)=>{let m=1e18;for(let i=0;i+1<pl.length;i++){const r=projSeg(q,pl[i],pl[i+1]);m=Math.min(m,Math.hypot(q[0]-r[0],q[1]-r[1]))}return pl.length===1?Math.hypot(q[0]-pl[0][0],q[1]-pl[0][1]):m};
+  const wp=[(x0+best.x/W.s)*kM,(y0+best.y/W.s)*kM];let si=-1,sd=1e18;L.forEach((pl,i)=>{const d=dSeg(wp,pl);if(d<sd){sd=d;si=i}});if(si<0)return false;
+  const G=Math.max(all.thick*4,14/S.view.k);const inc=new Set([si]);let grew=true;while(grew){grew=false;for(let i=0;i<L.length;i++){if(inc.has(i))continue;const e=[L[i][0],L[i][L[i].length-1]];for(const j of inc){if(e.some(q=>dSeg(q,L[j])<=G)||[L[j][0],L[j][L[j].length-1]].some(q=>dSeg(q,L[i])<=G)){inc.add(i);grew=true;break}}}}
+  const res={lines:[...inc].map(i=>L[i]),thick:all.thick};
+  RTR={lines:res.lines,col:'#'+best.col.map(v=>v.toString(16).padStart(2,'0')).join(''),thick:res.thick};rasterCard();renderStage();return true}
+async function rasterBox(rw){if(!plHasPicture())return false;const kM=planK(S.drawing.plan);const x0=Math.max(0,rw.x0/kM),y0=Math.max(0,rw.y0/kM),x1=Math.min(PL.vp.width,rw.x1/kM),y1=Math.min(PL.vp.height,rw.y1/kM);if(x1-x0<1||y1-y0<1)return false;
+  const W=await planWindowCanvas(x0,y0,x1,y1,IS_MOB?1600:2400);if(!W)return false;const D=W.c.getContext('2d').getImageData(0,0,W.w,W.h).data;
+  /* colours present: saturated pixels grouped by hue */
+  const bins=new Map();for(let i=0;i<W.w*W.h;i+=2){if(D[i*4+3]<60)continue;const [hh,ss,vv]=rgb2hsv(D[i*4],D[i*4+1],D[i*4+2]);if(ss<.4||vv<.35)continue;const k=Math.round(hh/20)%18;const b=bins.get(k)||{n:0,r:0,g:0,b:0};b.n++;b.r+=D[i*4];b.g+=D[i*4+1];b.b+=D[i*4+2];bins.set(k,b)}
+  const groups=[];for(const [k,b] of [...bins].sort((a,b)=>b[1].n-a[1].n).slice(0,6)){if(b.n<150)continue;const col=[b.r/b.n,b.g/b.n,b.b/b.n].map(Math.round);const hu=rgb2hsv(...col)[0];if(groups.some(g=>{let d=Math.abs(g.h-hu);if(d>180)d=360-d;return d<26}))continue;const res=traceColor(W,col,null,22);if(!res||!res.lines.length)continue;
+    const len=res.lines.reduce((s,pl)=>s+pl.slice(1).reduce((a,q,i)=>a+D2(pl[i],q),0),0);if(len<.3||len/res.lines.length<.35)continue;groups.push({col:'#'+col.map(v=>v.toString(16).padStart(2,'0')).join(''),lines:res.lines,len,h:hu})}
+  if(!groups.length)return false;RTR={groups,box:1};CADBOX=rw;rasterCard();renderStage();return true}
+const D2=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+function rasterCard(){const host=$('#cardHost');if(!host||!RTR)return;const G=RTR.groups||[{col:RTR.col,lines:RTR.lines,len:RTR.lines.reduce((s,pl)=>s+pl.slice(1).reduce((a,q,i)=>a+D2(pl[i],q),0),0)}];RTR.groups=G;
+  const opt=`<option value="">להגדיר כצינור…</option>${lib().pipes.map(p=>`<option value="${p.id}">${esc((p.mat?p.mat+' ':'')+(p.dia?diaTxt(p.dia):p.name))}</option>`).join('')}<option value="_lines">קווים שלנו (לא נספרים)</option>`;
+  host.innerHTML=`<div class="card selbar" style="top:12px;right:50%;transform:translateX(50%);width:auto;max-width:94%;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between;gap:10px"><b style="font-size:15px">נמצא בתמונה של התוכנית</b><button class="btn sm icon" data-rt="x" data-cm="x" aria-label="ביטול">${ic('close')}</button></div>
+    <div style="font-size:12.5px;color:var(--muted)">כאן הצנרת שמורה ב-PDF כתמונה, לא כקווים – זיהיתי אותה לפי הצבע. מה שתגדיר יצויר מעליה ויספר בכתב הכמויות.</div>
+    ${RTR.box?`<div class="row" style="gap:8px"><button class="btn sm danger" data-a="maskbox">${ic('trash')}למחוק את כל האזור מהתוכנית</button></div>`:''}${G.map((g,i)=>`<div class="row" style="gap:8px;flex-wrap:wrap"><span style="width:22px;height:8px;border-radius:4px;background:${g.col}"></span><b>${fmtM(g.len)} מ'</b><span style="color:var(--muted);font-size:12.5px">${g.lines.length} קטעים</span><select class="f" data-rtg="${i}" style="width:auto;min-height:38px">${opt}</select></div>`).join('')}</div>`}
+function rasterSVG(){if(!RTR||!RTR.groups)return '';let h='';for(const g of RTR.groups){const d=g.lines.map(pl=>'M'+pl.map(p=>toScr(p).map(v=>v.toFixed(1)).join(' ')).join('L')).join('');h+=`<path d="${d}" fill="none" stroke="#F59E0B" stroke-width="7" stroke-opacity=".45" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#B45309" stroke-width="2" stroke-dasharray="6 4"/>`}return h}
+document.addEventListener('click',e=>{if(e.target.closest('[data-rt=x]')){RTR=null;$('#cardHost').innerHTML='';renderStage()}});
+document.addEventListener('change',e=>{const t=e.target.closest('[data-rtg]');if(!t||!RTR||!t.value)return;const g=RTR.groups[+t.dataset.rtg];if(!g)return;const v=t.value;
+  const made=g.lines.map(pl=>v==='_lines'?{id:uid(),t:'line',pts:pl,color:g.col,w:.35,arrows:'none'}:{id:uid(),t:'pipe',typeId:v,pts:pl,ok:true,src:'מתמונת התוכנית'});
+  mut(()=>objs().push(...made));RTR.groups.splice(+t.dataset.rtg,1);if(!RTR.groups.length){RTR=null;$('#cardHost').innerHTML='';S.sel=new Set(made.map(o=>o.id));renderCard()}else rasterCard();renderStage();toast(`נוספו ${made.length} ${v==='_lines'?'קווים':'צינורות'} · ${fmtM(g.len)} מ'`)});
+
+document.addEventListener('click',e=>{if(e.target.closest('[data-a=rtbox]')&&CADBOX){const r=CADBOX;CADSEL=null;$('#cardHost').innerHTML='';hint('מחפש צנרת בתמונה…');rasterBox(r).then(ok=>{if(!ok)maskOfferCard(r)})}});
+
+/* erase an area of the plan itself (a scan, a picture, anything that can't be picked) – our own items stay */
+function maskArea(rw){const d=S.drawing;if(!d||!d.plan||!rw)return;const kM=planK(d.plan);const m=[rw.x0/kM,rw.y0/kM,rw.x1/kM,rw.y1/kM].map(v=>+v.toFixed(3));mut(()=>{d.mask=[...(d.mask||[]),m]});RTR=null;CADSEL=null;$('#cardHost').innerHTML='';renderStage();toast('האזור נמחק מהתוכנית · "אחורה" מחזיר')}
+function maskOfferCard(rw){const host=$('#cardHost');if(!host)return;host.innerHTML=`<div class="card selbar" style="top:12px;right:50%;transform:translateX(50%);width:auto;max-width:94%;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between;gap:10px"><b style="font-size:15px">אין כאן קווים או צנרת צבעונית לבחירה</b><button class="btn sm icon" data-rt="x" data-cm="x" aria-label="ביטול">${ic('close')}</button></div>
+  <div style="font-size:12.5px;color:var(--muted)">זה חלק מתמונה בתוך התוכנית. אפשר למחוק אותו מהתוכנית, או לשרטט מעליו ולהגדיר.</div><div class="row" style="gap:8px"><button class="btn sm danger" data-a="maskbox">${ic('trash')}למחוק את האזור מהתוכנית</button></div></div>`;CADBOX=rw}
+document.addEventListener('click',e=>{if(e.target.closest('[data-a=maskbox]')&&CADBOX){const r=CADBOX;CADBOX=null;if(CADSEL&&CADSEL.s.length+((CADSEL.f||[]).length)){const q=CADSEL;cadMut(cd=>{cadMergeDel(q.s);if(q.t.length)cd.delT=[...new Set([...(cd.delT||[]),...q.t])];if(q.f&&q.f.length)cd.delF=[...new Set([...(cd.delF||[]),...q.f])]})}maskArea(r)}});
+const inMask=p=>(S.drawing.mask||[]).some(m=>p[0]>=m[0]&&p[0]<=m[2]&&p[1]>=m[1]&&p[1]<=m[3]);
 
 /* ===== AutoCAD SHX fonts: parser, glyph store and stroked text =====
    A glyph is {a: advance, s: [[x0,y0,x1,y1,...], ...]} in units of the font's capital height. */
