@@ -1,5 +1,5 @@
 {
- "name": "FALILO Draft & Flow",
+ "name": "FALILO DRAWING",
  "short_name": "FALILO",
  "lang": "he",
  "dir": "rtl",
@@ -7,8 +7,8 @@
  "scope": "./",
  "display": "standalone",
  "orientation": "any",
- "background_color": "#132B23",
- "theme_color": "#132B23",
+ "background_color": "#FFFFFF",
+ "theme_color": "#FFFFFF",
  "icons": [
   {
    "src": "icon-192.png",
