@@ -1252,7 +1252,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='30.12.2026-r2';
+const BUILD='31.12.2026-r3';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -4666,7 +4666,11 @@ async function cadModel(file,pg,kind){let model;kind=kind||(/\.dxf$/i.test(file.
 async function vLoadCAD(file,pg){const model=await cadModel(file,pg,VW.kind);
   await cadXrefAsk(model,pg);const lay=await cadSheetAsk(model);pg.set(.75,'מצייר');await sleep(0);await shxInit();VW.cad=await cadFontsAsk(model,lay,cadPick(model,lay));VW.pages=[{w:VW.cad.w,h:VW.cad.h}];VW.segs[0]=VW.cad.segs;vThumbOf((ctx,k)=>{ctx.setTransform(k,0,0,k,0,0);ctx.lineWidth=1.2/k;for(const g of VW.cad.groups){ctx.strokeStyle=g.col;ctx.stroke(g.path)}},VW.cad.w,VW.cad.h);
   /* drawing units → meters (default millimetres, the Israeli norm) */
-  if(VW.ann.scale[0]==null){const U={1:.0254,2:.3048,4:.001,5:.01,6:1};VW.ann.scale[0]=U[VW.cad.units]||.001;VW.ann.scaleSrc={0:U[VW.cad.units]?'מהקובץ':'ברירת מחדל: מ"מ'}}}
+  /* same rule as the editor: the sheet's scale, else the file's units, else a guess from the drawing's size – so a measure here equals the pipe there.
+     A value the app chose by itself earlier is worked out again (older versions ignored the sheet's scale); one the user set or calibrated is kept */
+  const src0=VW.ann.scaleSrc&&VW.ann.scaleSrc[0];const auto=VW.ann.scale[0]==null||!src0||src0==='מהקובץ'||src0==='ברירת מחדל: מ"מ'||src0==='משוער לפי גודל השרטוט'||src0==='לפי קנה המידה בגיליון';
+  if(auto){const g=cadUnitGuess(VW.cad.units,VW.cad.mpu,Math.max(VW.cad.w,VW.cad.h));if(VW.ann.scale[0]!==g.mpu||src0!==CAD_SRC_TXT[g.src]){VW.ann.scale[0]=g.mpu;VW.ann.scaleSrc=Object.assign(VW.ann.scaleSrc||{},{0:CAD_SRC_TXT[g.src]});if(typeof vSaveSoon==='function')vSaveSoon()}}}
+const CAD_SRC_TXT={sheet:'לפי קנה המידה בגיליון',header:'מהקובץ',guess:'משוער לפי גודל השרטוט'};
 /* DWG is read in a worker (fast, and the wasm needs its own sandbox); first time it is fetched, then cached */
 function dwgParse(buf){const run=w=>new Promise((res,rej)=>{const t=setTimeout(()=>{w.terminate();rej(new Error('קריאת DWG לקחה יותר מדי זמן'))},120000);w.onmessage=e=>{clearTimeout(t);w.terminate();e.data.err?rej(new Error(e.data.err)):res(e.data.db)};w.onerror=e=>{clearTimeout(t);w.terminate();rej(new Error(e.message||'worker'))};w.postMessage(buf,[buf.buffer])});
   const cdn='https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.3/';const code=b=>`self.onmessage=async e=>{try{const m=await import('${b}dist/libredwg-web.js');const L=await m.LibreDwg.create('${b}wasm/');const p=L.dwg_read_data(e.data,0);if(!p)throw new Error('DWG');const db=L.convert(p);self.postMessage({db})}catch(err){self.postMessage({err:String(err&&err.message||err)})}}`;
@@ -4766,7 +4770,7 @@ function vRenderUI(){if(!vEl('#vw')||vEl('#vw').classList.contains('hide'))retur
   const n=VW.pages.length;vEl('#vpg').innerHTML=n>1?`<button class="btn icon sm" data-va="prev" ${VW.pi?'':'disabled'}>‹</button><span class="mono">${VW.pi+1}/${n}</span><button class="btn icon sm" data-va="next" ${VW.pi<n-1?'':'disabled'}>›</button>`:'';
   const sc=VW.ann.scale[VW.pi];const fl=isDoc?`<button class="tag ${sc?'dk':'wk'}" data-va="scalemenu">${vic('scale')} ${sc?vScaleTxt():'לא הוגדר קנה מידה'}</button><button class="tag ${VW.ortho?'dk':''}" data-va="ortho">${vic('ortho')} ישר</button><button class="tag ${VST.snap?'dk':''}" data-va="snap" title="הצמדה לקצוות, חיתוכים, מרכזים וקווים. במחשב: החזקת Alt מבטלת זמנית">${vic('ext')} הצמדה ${VST.snap?'פעילה':'כבויה'}</button>`:'';vEl('#vfloat').innerHTML=fl;
   vEl('#vhint').textContent=isDoc?(VHINT[VW.tool]||''):'';vProps();vSide()}
-function vScaleTxt(){const m=VW.ann.scale[VW.pi];if(!m)return '';if(VW.kind==='pdf'){const N=m/PT2M;const r=snapScale(N,.02);return '1:'+(r||Math.round(N))}if(VW.cad){const u={0.001:'מ"מ',0.01:'ס"מ',1:'מטר',0.0254:'אינץ׳'}[m];return 'יחידות: '+(u||m+' מ׳')}return 'מכויל'}
+function vScaleTxt(){const m=VW.ann.scale[VW.pi];if(!m)return '';if(VW.kind==='pdf'){const N=m/PT2M;const r=snapScale(N,.02);return '1:'+(r||Math.round(N))}if(VW.cad){const u={0.001:'מ"מ',0.01:'ס"מ',1:'מטר',0.0254:'אינץ׳',0.3048:'רגל'}[m];if(u)return 'יחידות: '+u;const n=Math.round(m*1000);return Math.abs(n-m*1000)<1e-6?'גיליון 1:'+n:'יחידות: '+(+m.toPrecision(4))+' מ׳'}return 'מכויל'}
 
 /* ---------- events ---------- */
 function vBind(){const st=vEl('#vstage');const sv=vEl('#vsv');
@@ -5021,7 +5025,7 @@ function vScaleMenu(auto){const pdf=VW.kind==='pdf';const cad=!!VW.cad;
     ${cad?`<div class="lbl" style="margin-top:14px">יחידות השרטוט</div><div class="chips">${[['מ"מ',.001],['ס"מ',.01],['מטר',1]].map(([n,v])=>`<button class="chip ${VW.ann.scale[0]===v?'on':''}" data-vunit="${v}">${n}</button>`).join('')}</div>`:''}
     </div><div class="mf"><button class="btn" data-x>סגירה</button></div>`);
   m.onclick=e=>{if(e.target.closest('[data-x]'))closeModal(m);if(e.target.closest('[data-vcal]')){closeModal(m);VW.tool='scale';VW.tmp=null;vSegIndex(VW.pi);vRenderUI()}
-    if(e.target.closest('[data-vsn]')){const n=+$('#vsN',m).value;if(n>0){vSetRatio(n);closeModal(m)}}const u=e.target.closest('[data-vunit]');if(u){vMut(()=>{VW.ann.scale[0]=+u.dataset.vunit});vRenderUI();closeModal(m)}}}
+    if(e.target.closest('[data-vsn]')){const n=+$('#vsN',m).value;if(n>0){vSetRatio(n);closeModal(m)}}const u=e.target.closest('[data-vunit]');if(u){vMut(()=>{VW.ann.scale[0]=+u.dataset.vunit;VW.ann.scaleSrc=Object.assign(VW.ann.scaleSrc||{},{0:'הוגדר ידנית'})});vRenderUI();closeModal(m)}}}
 
 /* ---------- properties card: colours (any colour) and free sizes ---------- */
 function vSwatches(cur,hl){const cols=hl?VHL:VCOL;return `<div class="row vsw">${cols.map(c=>{const fav=c===FAL_PIPE||c===FAL_ITEM;return `<button class="sw ${fav?'fav':''} ${String(cur).toLowerCase()===c.toLowerCase()?'on':''}" data-vc="${c}" style="background:${c}" aria-label="צבע" title="${c===FAL_PIPE?'★ צבע FALILO לצנרת – מזוהה אוטומטית בשרטוט':c===FAL_ITEM?'★ צבע FALILO לשוחות ואביזרים – מזוהה אוטומטית':c}"></button>`}).join('')}<label class="sw swc ${cols.some(c=>c.toLowerCase()===String(cur).toLowerCase())?'':'on'}" title="כל צבע" style="background:${cols.includes(cur)?'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)':cur}"><input type="color" id="vcolor" value="${/^#[0-9a-f]{6}$/i.test(cur)?cur:'#E5484D'}"></label></div>`}
