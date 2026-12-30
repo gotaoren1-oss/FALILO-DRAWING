@@ -1252,7 +1252,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='31.12.2026-r3';
+const BUILD='31.12.2026-r4';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -2666,7 +2666,7 @@ function renderHead(){const d=S.drawing;$('#edName').textContent=d.name;$('#edSu
   $('#steps').innerHTML=st.map((s,i)=>`${i?'<li class="ssep" aria-hidden="true"><i></i></li>':''}<li class="${s[1]&&i!==cur?'dn':i===cur?'cu':''}"${i===cur?' aria-current="step"':''}><span class="n">${s[1]&&i!==cur?'✓':i+1}</span>${s[0]}</li>`).join('');
   renderFloat()}
 function renderFloat(){const d=S.drawing,p=d.plan;let sc='';
-  if(p&&p.cad&&!p.pdfLive){const u=cadUnitName(p.cadMpu||.001);sc=p.cadUsrc==='guess'?`<button class="tag" data-a="scale" style="border-color:var(--accent);color:var(--warn)" title="הקובץ לא מציין יחידות – כדאי לוודא">יחידות: ${u} · לבדוק</button>`:`<button class="tag dk" data-a="scale" title="המידות נלקחות ישירות מהקובץ">יחידות: ${u}</button>`}
+  if(p&&p.cad&&!p.pdfLive){const u=p.cadMpu==null?'מהקובץ':p.cadUsrc==='calib'?'מכויל':cadUnitName(p.cadMpu);sc=p.cadUsrc==='guess'?`<button class="tag" data-a="scale" style="border-color:var(--accent);color:var(--warn)" title="הקובץ לא מציין יחידות – כדאי לוודא">יחידות: ${u} · לבדוק</button>`:`<button class="tag dk" data-a="scale" title="המידות נלקחות ישירות מהקובץ">יחידות: ${u}</button>`}
   else if(p&&p.kind==='pdf')sc=p.N?`<button class="tag dk" data-a="scale">1:${p.N}${d.scaleSrc?' · '+d.scaleSrc:''}</button>`:`<button class="tag" data-a="scale" style="border-color:var(--accent);color:var(--warn)">קבע קנה מידה</button>`;
   else if(p)sc=p.mpp?`<button class="tag dk" data-a="scale">מכויל</button>`:`<button class="tag" data-a="scale" style="border-color:var(--accent);color:var(--warn)">כיול לפי קו ידוע</button>`;
   else sc=`<span class="tag dk">שרטוט חופשי · מטרים</span>`;
@@ -2828,15 +2828,15 @@ function renderOverlay(){
   for(const o of d.objects){if(!objShown(o))continue;
     if(o.t==='dim'){const a=toScr(o.a),b=toScr(o.b);const L=D(o.a,o.b);const ang=Math.atan2(b[1]-a[1],b[0]-a[0]);const nx=-Math.sin(ang)*(o.off||0)*v.k,ny=Math.cos(ang)*(o.off||0)*v.k;
       const A=[a[0]+nx,a[1]+ny],B=[b[0]+nx,b[1]+ny];let deg=ang*180/Math.PI;if(deg>90)deg-=180;if(deg<-90)deg+=180;const mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2;const sel=S.sel.has(o.id);
-      h+=`<g data-id="${o.id}" stroke="${sel?'#FF6A13':'#0B1F33'}" stroke-width="1.2"><line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="transparent" stroke-width="22" style="pointer-events:stroke"/><line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}"/><line x1="${a[0]}" y1="${a[1]}" x2="${A[0]}" y2="${A[1]}" stroke-width=".8"/><line x1="${b[0]}" y1="${b[1]}" x2="${B[0]}" y2="${B[1]}" stroke-width=".8"/>`+
-        [A,B].map(P=>`<line x1="${P[0]-5}" y1="${P[1]+5}" x2="${P[0]+5}" y2="${P[1]-5}" stroke-width="1.6"/>`).join('')+`</g><text x="${mx}" y="${my-6}" font-size="${(o.fs||12)*m}" font-family="IBM Plex Mono" font-weight="600" text-anchor="middle" fill="#0B1F33" transform="rotate(${deg} ${mx} ${my})" style="paint-order:stroke;cursor:pointer" stroke="#fff" stroke-width="3" data-id="${o.id}">${esc(o.txt||fmtM(L))}</text>`}
+      h+=`<g data-id="${o.id}" stroke="${sel?'#0B5FFF':'#0B1F33'}" stroke-width="1.2"><line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="transparent" stroke-width="22" style="pointer-events:stroke"/><line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}"/><line x1="${a[0]}" y1="${a[1]}" x2="${A[0]}" y2="${A[1]}" stroke-width=".8"/><line x1="${b[0]}" y1="${b[1]}" x2="${B[0]}" y2="${B[1]}" stroke-width=".8"/>`+
+        [A,B].map(P=>`<line x1="${P[0]-5}" y1="${P[1]+5}" x2="${P[0]+5}" y2="${P[1]-5}" stroke-width="1.6"/>`).join('')+`</g><text x="${mx}" y="${my-6}" font-size="${(o.fs||12)*m}" font-family="IBM Plex Mono" font-weight="600" text-anchor="middle" fill="#0B1F33" transform="rotate(${deg} ${mx} ${my})" style="paint-order:stroke;cursor:pointer" stroke="#fff" stroke-width="3" data-id="${o.id}">${esc(o.txt||fu(L))}</text>`}
     else if(o.t==='text'){const p=toScr([o.x,o.y]);const f2=clamp((o.size||3.5)*3.2*m,11,40);const sel=S.sel.has(o.id);
       h+=`<text data-id="${o.id}" x="${p[0]}" y="${p[1]}" font-size="${f2}" font-weight="600" fill="${sel?'#FF6A13':o.color||'#0B1F33'}" text-anchor="middle" direction="${isHe(o.s)?'rtl':'ltr'}" style="paint-order:stroke;cursor:move" stroke="#fff" stroke-width="3">${esc(o.s)}</text>`}
     else if(o.t==='photo'){const p=toScr([o.x,o.y]);const sel=S.sel.has(o.id);h+=`<g data-id="${o.id}"><circle cx="${p[0]}" cy="${p[1]}" r="${14*m}" fill="${sel?'#FF6A13':'#0B1F33'}" stroke="#fff" stroke-width="3"/><text x="${p[0]}" y="${p[1]+4.5}" font-size="${13*m}" font-weight="600" text-anchor="middle" fill="#fff" font-family="IBM Plex Mono">${o.n||'•'}</text></g>`}
   }
   // selection handles
   if(S.sel.size===1){const o=byId([...S.sel][0]);if(o&&(o.t==='pipe'||o.t==='line'))o.pts.forEach((p,i)=>{const s=toScr(p);h+=`<circle data-h="${o.id}:${i}" cx="${s[0]}" cy="${s[1]}" r="${S.env==='desktop'?6:10}" fill="#fff" stroke="#FF6A13" stroke-width="2.5" style="cursor:move"/>`});
-    if(o&&o.t==='dim')[o.a,o.b].forEach((p,i)=>{const s=toScr(p);h+=`<circle data-h="${o.id}:${i}" cx="${s[0]}" cy="${s[1]}" r="${S.env==='desktop'?6:10}" fill="#fff" stroke="#FF6A13" stroke-width="2.5"/>`})}
+    if(o&&o.t==='dim')[o.a,o.b].forEach((p,i)=>{const s=toScr(p);h+=`<circle data-h="${o.id}:${i}" cx="${s[0]}" cy="${s[1]}" r="${S.env==='desktop'?6:10}" fill="#fff" stroke="#0B5FFF" stroke-width="2.5"/>`})}
   // temp drawing
   for(const o of d.objects){if(!o.undef||!objShown(o))continue;let p;if(o.t==='pipe'){let bi=1,bl=0;for(let i=1;i<o.pts.length;i++){const l=D(o.pts[i-1],o.pts[i]);if(l>bl){bl=l;bi=i}}const a=toScr(o.pts[bi-1]),b=toScr(o.pts[bi]);p=[(a[0]+b[0])/2,(a[1]+b[1])/2]}else{const q=toScr([o.x,o.y]);p=[q[0]+12,q[1]-12]}
     h+=`<g data-id="${o.id}" style="cursor:pointer"><circle cx="${p[0]}" cy="${p[1]}" r="11" fill="#fff" stroke="#0B5FFF" stroke-width="2"/><text x="${p[0]}" y="${p[1]+5}" font-size="14" font-weight="700" text-anchor="middle" fill="#8A6D2F">?</text></g>`}
@@ -3128,7 +3128,7 @@ function renderCard(){const host=$('#cardHost');if(!host)return;
       <label class="row" style="font-size:14px"><input type="checkbox" id="cShow" ${o.show!==false?'checked':''} style="width:20px;height:20px">להציג בדף ההגשה</label><div class="row"><button class="btn sm grow" data-a="photocap">שינוי כיתוב</button><button class="btn sm icon danger" data-a="del" aria-label="מחיקה">${ic('trash')}</button><button class="btn sm icon" data-a="dup" aria-label="שכפול" title="שכפול">${ic('copy')}</button></div>`;
     DB.blobGet(o.blob).then(b=>{const im=$('#cImg');if(im&&b)im.src=URL.createObjectURL(b)})}
   else if(o.t==='text'){h=`<input class="f" id="cTxt" value="${esc(o.s)}"><label class="vsl"><span>גודל</span><input type="range" id="cTsz" min="1.5" max="30" step=".5" value="${o.size||3.5}"><b>${o.size||3.5}</b></label><div class="row vsw">${['#0B1F33','#E5484D','#F97316','#16A34A','#2563EB','#9333EA','#64748B'].map(c=>`<button class="sw ${(o.color||'#0B1F33')===c?'on':''}" data-tcol="${c}" style="background:${c}"></button>`).join('')}<label class="sw swc" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"><input type="color" id="cTcol" value="${o.color||'#0B1F33'}"></label></div><div class="row"><button class="btn sm icon danger" data-a="del" aria-label="מחיקה">${ic('trash')}</button><button class="btn sm icon" data-a="dup" aria-label="שכפול" title="שכפול">${ic('copy')}</button></div>`}
-  else if(o.t==='dim'){h=`<b>מידה · ${fmtM(D(o.a,o.b))} מ'</b><div class="kv"><small>טקסט על הקו (ריק = המידה האמיתית)</small><input id="cDimT" value="${esc(o.txt||'')}" placeholder="${fmtM(D(o.a,o.b))}"></div><label class="vsl"><span>גודל המספר</span><input type="range" id="cDfs" min="7" max="48" step="1" value="${o.fs||12}"><b>${o.fs||12}</b></label><div class="row"><button class="btn sm grow" data-a="dimflip">החלפת צד</button><button class="btn sm grow" data-a="dimoff" data-v="1">רחוק יותר</button><button class="btn sm grow" data-a="dimoff" data-v="-1">קרוב יותר</button></div><div class="row"><button class="btn sm icon danger" data-a="del" aria-label="מחיקה">${ic('trash')}</button><button class="btn sm icon" data-a="dup" aria-label="שכפול" title="שכפול">${ic('copy')}</button></div>`}
+  else if(o.t==='dim'){h=`<b>מידה · ${fu(D(o.a,o.b))} ${curU().t}</b><div class="kv"><small>טקסט על הקו (ריק = המידה האמיתית)</small><input id="cDimT" value="${esc(o.txt||'')}" placeholder="${fu(D(o.a,o.b))}"></div><label class="vsl"><span>גודל המספר</span><input type="range" id="cDfs" min="7" max="48" step="1" value="${o.fs||12}"><b>${o.fs||12}</b></label><div class="row"><button class="btn sm grow" data-a="dimflip">החלפת צד</button><button class="btn sm grow" data-a="dimoff" data-v="1">רחוק יותר</button><button class="btn sm grow" data-a="dimoff" data-v="-1">קרוב יותר</button></div><div class="row"><button class="btn sm icon danger" data-a="del" aria-label="מחיקה">${ic('trash')}</button><button class="btn sm icon" data-a="dup" aria-label="שכפול" title="שכפול">${ic('copy')}</button></div>`}
   else if(o.t==='line'||o.t==='sym')h=geoCard(o);
   if(o.undef){const lt=o.t==='pipe'&&S.lastType&&pipeT(S.lastType);h=`<div style="background:#0B5FFF1A;border:1.5px solid #0B5FFF;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.5"><b>להגדרה · </b>${o.t==='pipe'?'בוחרים סוג וקוטר, ואז כותבים אורך':'עלייה כברירת מחדל. אם זה מחסום או אביזר – בוחרים למטה'}${lt?`<div style="margin-top:6px"><button class="btn sm gold" data-ctype="${lt.id}">כמו הקודם: ${esc(lt.name)}</button></div>`:''}</div>`+h}
   if(isDoubt(o))h=`<div style="background:#D7001512;border:1.5px solid #D70015;color:#A3000F;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.5"><b>ענן אדום · </b>${esc(o.doubt)}</div>`+h;
@@ -3781,7 +3781,7 @@ function sheetSVG(d,P,opt={}){const LBONLY=!!opt.labelsOnly;
     }
     if(!LBONLY)for(const o of OBJ){
       if(o.t==='dim'){const A=[X(o.a[0]),Y(o.a[1])],B=[X(o.b[0]),Y(o.b[1])];const ang=Math.atan2(B[1]-A[1],B[0]-A[0]);const off=4;const nx=-Math.sin(ang)*off,ny=Math.cos(ang)*off;const a2=[A[0]+nx,A[1]+ny],b2=[B[0]+nx,B[1]+ny];let deg=ang*180/Math.PI;if(deg>90)deg-=180;if(deg<-90)deg+=180;const mx=(a2[0]+b2[0])/2,my=(a2[1]+b2[1])/2;
-        g+=`<g stroke="${ink}" stroke-width=".25"><line x1="${a2[0]}" y1="${a2[1]}" x2="${b2[0]}" y2="${b2[1]}"/><line x1="${A[0]}" y1="${A[1]}" x2="${a2[0]}" y2="${a2[1]}"/><line x1="${B[0]}" y1="${B[1]}" x2="${b2[0]}" y2="${b2[1]}"/>${[a2,b2].map(p=>`<line x1="${p[0]-1}" y1="${p[1]+1}" x2="${p[0]+1}" y2="${p[1]-1}" stroke-width=".4"/>`).join('')}</g><text x="${mx}" y="${my-1}" font-size="2.4" ${FM} text-anchor="middle" fill="${ink}" transform="rotate(${deg} ${mx} ${my})">${fmtM(D(o.a,o.b))}</text>`}
+        g+=`<g stroke="${ink}" stroke-width=".25"><line x1="${a2[0]}" y1="${a2[1]}" x2="${b2[0]}" y2="${b2[1]}"/><line x1="${A[0]}" y1="${A[1]}" x2="${a2[0]}" y2="${a2[1]}"/><line x1="${B[0]}" y1="${B[1]}" x2="${b2[0]}" y2="${b2[1]}"/>${[a2,b2].map(p=>`<line x1="${p[0]-1}" y1="${p[1]+1}" x2="${p[0]+1}" y2="${p[1]-1}" stroke-width=".4"/>`).join('')}</g><text x="${mx}" y="${my-1}" font-size="2.4" ${FM} text-anchor="middle" fill="${ink}" transform="rotate(${deg} ${mx} ${my})">${esc(o.txt||fu(D(o.a,o.b)))}</text>`}
       if(o.t==='text')g+=`<text x="${X(o.x)}" y="${Y(o.y)}" font-size="${Math.max(PS().txt,clamp((o.size||3.5)*.85,0,12))}" ${F} font-weight="600" fill="${o.color||ink}" text-anchor="middle" direction="${isHe(o.s)?'rtl':'ltr'}">${esc(o.s)}</text>`;
       if(o.t==='photo'&&SH.showPhotos&&o.show!==false)g+=`<circle cx="${X(o.x)}" cy="${Y(o.y)}" r="2.3" fill="${ink}"/><text x="${X(o.x)}" y="${Y(o.y)+.9}" font-size="2.4" ${FM} font-weight="600" fill="#fff" text-anchor="middle">${o.n}</text>`}
     g+=`</g>`;gEnd=g.length;if(opt.frameOnly&&!LBONLY)g=g.slice(0,g0);
@@ -5393,7 +5393,7 @@ async function uploadPlan(kind){
     if(plan.kind==='pdf'){pg.set(.7,'מחפש קנה מידה וסימונים');const data=await readPlanData();const sc=plan.cad&&!plan.pdfLive?null:detectScale(data);if(sc){plan.N=sc.N;d.scaleSrc=sc.src==='measure'?'לפי המדידות שלך':'לפי התוכנית'}if(plan.cad&&!plan.pdfLive)d.scaleSrc='מהקובץ';info={marks:data.marks.length,scale:sc}}
     pg.close();if(old&&old.blob!==plan.blob)DB.blobDel(old.blob).catch(()=>{});
     S.drawing.view=null;fitView({x0:0,y0:0,x1:plan.w*planK(plan),y1:plan.h*planK(plan)});changed();
-    if(plan.kind==='pdf'){if(plan.pdfLive)toast(`תוכנית חיה: ${(plan.liveN||0).toLocaleString()} קווים – לוחצים על קו כדי להגדיר אותו, או בוחרים אזור`);else if(plan.scanned)toast('PDF סרוק (תמונה) – אין בו קווים לעריכה. משרטטים מעליו כרגיל');else if(plan.liveErr)toast('לא הצלחתי לפתוח את ה-PDF כתוכנית חיה ('+plan.liveErr.slice(0,60)+') – אפשר לנסות שוב בלשונית שכבות');if(!plan.cad||plan.pdfLive)await scaleModal(true,true);else if(plan.cadUsrc==='guess')await cadUnitsModal();
+    if(plan.kind==='pdf'){if(plan.pdfLive)toast(`תוכנית חיה: ${(plan.liveN||0).toLocaleString()} קווים – לוחצים על קו כדי להגדיר אותו, או בוחרים אזור`);else if(plan.scanned)toast('PDF סרוק (תמונה) – אין בו קווים לעריכה. משרטטים מעליו כרגיל');else if(plan.liveErr)toast('לא הצלחתי לפתוח את ה-PDF כתוכנית חיה ('+plan.liveErr.slice(0,60)+') – אפשר לנסות שוב בלשונית שכבות');if(!plan.cad||plan.pdfLive)await scaleModal(true,true);else await cadUnitsModal(true);
       /* the file opens as it is – nothing is drawn on its own. Marker workflow only from the 'marked PDF' card */
       if(kind==='pdf'&&info.marks&&!plan.cad){const dd=await readPlanData();if(dd.marks.some(m=>isFalPipe(m.color)||isFalItem(m.color)))autoModal();else autoChoice()}
       else if(kind==='pdf'&&info.marks&&plan.pdfLive){const dd=await readPlanData();if(dd.marks.some(m=>isFalPipe(m.color)||isFalItem(m.color)))autoModal()}
@@ -5460,9 +5460,9 @@ function scaleModal(required,atUpload){return new Promise(res=>{const d=S.drawin
 const CAD_UNIT_OPTS=[[.001,'מ"מ','mm'],[.01,'ס"מ','cm'],[1,'מטר','m'],[.0254,'אינץ\'','in'],[.3048,'רגל','ft']];
 function cadUnitName(m){const o=CAD_UNIT_OPTS.find(o=>Math.abs(o[0]/m-1)<.01);return o?o[1]:(m*1000).toPrecision(3)+' מ"מ'}
 /* a CAD file is drawn at real size, so there is no ratio to pick – only what one unit of the file means */
-function cadUnitsModal(){return new Promise(res=>{const d=S.drawing,p=d.plan;const cur=p.cadMpu||.001;const cu=(S.project&&S.project.units)||'m';
+function cadUnitsModal(atUpload){return new Promise(res=>{const d=S.drawing,p=d.plan;if(p.cadMpu==null||p.cadUsrc==='calib'){cadCalibModal().then(res);return}const cur=p.cadMpu;const cu=(S.project&&S.project.units)||'m';
   const src=p.cadUsrc==='guess'?'הקובץ לא מציין באילו יחידות שורטט, ולכן הן נבחרו לפי גודל השרטוט. אם האורכים יוצאים פי 10 או פי 1000 – משנים כאן.':p.cadUsrc==='sheet'?'נקבע לפי קנה המידה שכתוב בגיליון.':p.cadUsrc==='calib'?'נקבע לפי קו שכיילת.':'כתוב בקובץ עצמו – בדרך כלל אין צורך לשנות.';
-  const m=modal(`<div class="mh"><div><h2>יחידות השרטוט</h2><p>קובצי DWG/DXF משורטטים בגודל אמיתי, אז אין קנה מידה לבחור – רק באילו יחידות הקובץ שורטט. עכשיו: <b>${cadUnitName(cur)}</b></p></div></div>
+  const m=modal(`<div class="mh"><div><h2>${atUpload?'באילו יחידות השרטוט?':'יחידות השרטוט'}</h2><p>${atUpload?`זיהיתי: <b>${cadUnitName(cur)}</b>. אם זה נכון – רק לאשר. לבדיקה מהירה: מודדים קיר או עמוד שהמידה שלו ידועה.`:`קובצי DWG/DXF משורטטים בגודל אמיתי, אז אין קנה מידה לבחור – רק באילו יחידות הקובץ שורטט. עכשיו: <b>${cadUnitName(cur)}</b>`}</p></div></div>
     <div class="mb"><div style="font-size:13px;color:var(--muted2)">${src}</div>
       <div class="lbl" style="padding-top:6px">יחידה אחת בקובץ היא</div>
       <div class="row" style="flex-wrap:wrap;gap:8px">${CAD_UNIT_OPTS.map(([v,n,e])=>`<button class="chip ${Math.abs(v/cur-1)<.01?'on':''}" data-m="${v}" style="min-height:48px">${n} <span class="mono" style="color:var(--muted)">${e}</span></button>`).join('')}</div>
@@ -5477,6 +5477,19 @@ function cadUnitsModal(){return new Promise(res=>{const d=S.drawing,p=d.plan;con
     if(e.target.closest('[data-cal]')){setU();closeModal(m);startCalib();res(false)}
     if(e.target.closest('[data-ok]')){setU();closeModal(m);cadSetMpu(M,M===cur?(p.cadUsrc==='guess'?'user':p.cadUsrc):'user');res(true)}};
   m.addEventListener('closed',()=>res(true))})}
+/* a plan opened before units were recorded (or already calibrated): its unit is not known for sure, so offering mm/cm/m would multiply the wrong base. Calibration by a known length is exact */
+function cadCalibModal(){return new Promise(res=>{const d=S.drawing,p=d.plan;const cu=(S.project&&S.project.units)||'m';
+  const m=modal(`<div class="mh"><div><h2>יחידות השרטוט</h2><p>${p.cadUsrc==='calib'?'השרטוט כויל לפי קו שסימנת.':'התוכנית נפתחה בגרסה קודמת, ולכן היחידות שלה לא ידועות בוודאות.'} אם מדידה יוצאת לא נכונה – מכיילים לפי קו שהאורך שלו ידוע (למשל עמוד או קיר עם מידה). כל הצנרת והמידות יתעדכנו יחד.</p></div></div>
+    <div class="mb"><div class="lbl">יחידות מידה בשרטוט ובכתב הכמויות</div>
+      <div class="row" style="flex-wrap:wrap;gap:8px">${Object.entries(UNITS).map(([k,u])=>`<button class="chip ${cu===k?'on':''}" data-u="${k}" style="min-height:44px">${u.n} <span class="mono" style="color:var(--muted)">${u.e}</span></button>`).join('')}</div>
+      <div style="font-size:13px;color:var(--muted2)">אפשר גם להעלות את קובץ ה-DWG מחדש: היחידות ייקראו מהקובץ.</div></div>
+    <div class="mf"><button class="btn pri" data-cal>${ic('calib')}כיול לפי קו ידוע</button><button class="btn" data-ok>שמירה</button><button class="btn" data-x>ביטול</button></div>`);
+  let U=cu;m.onclick=e=>{const uc=e.target.closest('[data-u]');if(uc){U=uc.dataset.u;$$('[data-u]',m).forEach(b=>b.classList.toggle('on',b===uc))}
+    const setU=()=>{if(S.project&&S.project.units!==U){S.project.units=U;DB.put('projects',S.project);if(typeof renderSide==='function'&&$('#side'))renderSide();changed()}};
+    if(e.target.closest('[data-x]')){closeModal(m);res(true)}
+    if(e.target.closest('[data-ok]')){setU();closeModal(m);res(true)}
+    if(e.target.closest('[data-cal]')){setU();closeModal(m);startCalib();res(false)}};
+  m.addEventListener('closed',()=>res(true))})}
 function cadSetMpu(M,src){const d=S.drawing,p=d.plan;const cur=p.cadMpu||.001;const f=M/cur;if(Math.abs(f-1)<1e-9){p.cadUsrc=src;d.scaleSrc='מהקובץ';changed();return}
   pushUndo();rescaleAll(f);p.N=p.N*f;p.cadMpu=M;p.cadUsrc=src;d.scaleSrc='מהקובץ';PL.sharp=null;changed();toast('יחידות השרטוט: '+cadUnitName(M))}
 function rescaleAll(f){const d=S.drawing;const sc=p=>[p[0]*f,p[1]*f];
@@ -5485,9 +5498,9 @@ function rescaleAll(f){const d=S.drawing;const sc=p=>[p[0]*f,p[1]*f];
   S.view.x*=f;S.view.y*=f;S.view.k/=f}
 function setScaleN(N,src){const d=S.drawing,p=d.plan;const old=p.N||100;if(N===old&&p.N){d.scaleSrc=src;changed();return}pushUndo();rescaleAll(N/old);p.N=N;d.scaleSrc=src;PL.sharp=null;changed();toast(`קנה מידה 1:${N}`)}
 function startCalib(){setTool('calib');hint('מסמנים קו שהאורך שלו ידוע (למשל מידה שכתובה בתוכנית)');STG.className='stage drawc'}
-async function finishCalib(a,b){const cur=D(a,b);const v=await promptModal('מה האורך של הקו שסימנת? (מטרים)','',{ph:'למשל 5.40',num:true});setTool('select');const real=parseFloat(String(v||'').replace(',','.'));if(!(real>0))return;
+async function finishCalib(a,b){const cur=D(a,b);const U=curU();const v=await promptModal(`מה האורך של הקו שסימנת? (${U.n})`,'',{ph:U.f===100?'למשל 56':U.f===1000?'למשל 560':'למשל 5.40',num:true});setTool('select');const real=fromU(parseFloat(String(v||'').replace(',','.')));if(!(real>0))return;
   const d=S.drawing,p=d.plan;const f=real/cur;
-  if(p&&p.cad&&!p.pdfLive){const cur=p.cadMpu||.001;let M=cur*f;const o=CAD_UNIT_OPTS.find(o=>Math.abs(o[0]/M-1)<.04);if(o)M=o[0];cadSetMpu(M,o?'user':'calib')}
+  if(p&&p.cad&&!p.pdfLive){const known=p.cadMpu!=null&&p.cadUsrc!=='calib';const cur=p.cadMpu||.001;let M=cur*f;const o=known&&CAD_UNIT_OPTS.find(o=>Math.abs(o[0]/M-1)<.04);if(o)M=o[0];cadSetMpu(M,o?'user':'calib')}
   else if(p&&p.kind==='pdf'){let N=(p.N||100)*f;const st=snapScale(N,.025);N=st||Math.round(N*10)/10;setScaleN(N,st?'לפי קו שכיילת':'כיול')}
   else if(p){pushUndo();rescaleAll(f);p.mpp=(p.mpp||0.01)*f;PL.sharp=null;changed();toast('מכויל. האורכים במטרים');if(d.afterCalib==='marked'){d.afterCalib=null;autoModal()}else if(d.afterCalib==='trace'){d.afterCalib=null;setTool('pipe')}}
   else{pushUndo();rescaleAll(f);changed()}}

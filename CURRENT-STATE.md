@@ -1,6 +1,6 @@
 # FALILO DRAWING — CURRENT-STATE.md
 
-**גרסה:** `31.12.2026-r3` · מטמון: `falilo-v17` · אתר: GitHub Pages (`gotaoren1-oss/FALILO-DRAWING`)
+**גרסה:** `31.12.2026-r4` · מטמון: `falilo-v18` · אתר: GitHub Pages (`gotaoren1-oss/FALILO-DRAWING`)
 
 ## מבנה
 - `index.html` — כל האפליקציה (CSS, ספריות מוטמעות: pdf.js 3.11, pdf-lib, SheetJS 0.20.3, ExcelJS, jsPDF; והקוד).
