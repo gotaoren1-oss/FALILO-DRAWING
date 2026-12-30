@@ -1252,7 +1252,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='31.12.2026-r4';
+const BUILD='31.12.2026-r5';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -4713,7 +4713,8 @@ function cadLazyPdf(k){if(LAZYPDF.has(k))return LAZYPDF.get(k);const p=(async()=
     const pdf=await cadDataPdf(data,W,H);try{await DB.blobPut(k,pdf)}catch(e){}return pdf}catch(e){console.warn('lazy pdf',e);return null}finally{LAZYPDF.delete(k)}})();LAZYPDF.set(k,p);return p}
 /* real-world size of one drawing unit: from the file's header, the sheet's scale, or a guess when the file says nothing */
 const CAD_UNITS={1:.0254,2:.3048,4:.001,5:.01,6:1};
-function cadUnitGuess(units,mpu,ext){if(mpu)return {mpu,src:'sheet'};if(CAD_UNITS[units])return {mpu:CAD_UNITS[units],src:'header'};return {mpu:ext>0&&ext<300?1:.001,src:'guess'}}
+function cadUnitGuess(units,mpu,ext){if(mpu)return {mpu,src:'sheet'};if(CAD_UNITS[units])return {mpu:CAD_UNITS[units],src:'header'};/* no units in the file: pick the one that gives a building-sized drawing (3–400 m); mm wins when two fit, as in Israel */
+  return {mpu:ext>0&&ext<300?1:ext>0&&ext<3000?.01:.001,src:'guess'}}
 async function cadToPlan(file,onStep=()=>{},opt={}){const pg={set:(f,t)=>onStep&&onStep(t)};let model=opt.model||await cadModel(file,pg);await cadXrefAsk(model,pg);const lay=opt.layout||await cadSheetAsk(model);await shxInit();const C0=await cadPickA(model,lay);const C=opt.noFontAsk?C0:await cadFontsAsk(model,lay,C0);
   /* one copy at a time: the file's model, then the built lines, then the saved data – each is let go as soon as the next is ready */
   if(opt.lazyPdf){model=null;C.segs=null;C.centers=null}
@@ -5460,12 +5461,16 @@ function scaleModal(required,atUpload){return new Promise(res=>{const d=S.drawin
 const CAD_UNIT_OPTS=[[.001,'מ"מ','mm'],[.01,'ס"מ','cm'],[1,'מטר','m'],[.0254,'אינץ\'','in'],[.3048,'רגל','ft']];
 function cadUnitName(m){const o=CAD_UNIT_OPTS.find(o=>Math.abs(o[0]/m-1)<.01);return o?o[1]:(m*1000).toPrecision(3)+' מ"מ'}
 /* a CAD file is drawn at real size, so there is no ratio to pick – only what one unit of the file means */
-function cadUnitsModal(atUpload){return new Promise(res=>{const d=S.drawing,p=d.plan;if(p.cadMpu==null||p.cadUsrc==='calib'){cadCalibModal().then(res);return}const cur=p.cadMpu;const cu=(S.project&&S.project.units)||'m';
+const cadSz=m=>m>=1000?(m/1000).toLocaleString('he',{maximumFractionDigits:1})+' ק"מ':m>=1?Math.round(m*10)/10+' מ\'':Math.round(m*100)+' ס"מ';
+function cadUnitsModal(atUpload){return new Promise(res=>{const d=S.drawing,p=d.plan;if(p.cadMpu==null||p.cadUsrc==='calib'){cadCalibModal().then(res);return}const cur=p.cadMpu;
+  /* the drawing's size in metres now (page minus its 40pt margins); shown under each unit so anyone can tell which one makes sense */
+  const Wm=Math.max(0,(p.w-80))*PT2M*p.N,Hm=Math.max(0,(p.h-80))*PT2M*p.N;const cu=(S.project&&S.project.units)||'m';
   const src=p.cadUsrc==='guess'?'הקובץ לא מציין באילו יחידות שורטט, ולכן הן נבחרו לפי גודל השרטוט. אם האורכים יוצאים פי 10 או פי 1000 – משנים כאן.':p.cadUsrc==='sheet'?'נקבע לפי קנה המידה שכתוב בגיליון.':p.cadUsrc==='calib'?'נקבע לפי קו שכיילת.':'כתוב בקובץ עצמו – בדרך כלל אין צורך לשנות.';
   const m=modal(`<div class="mh"><div><h2>${atUpload?'באילו יחידות השרטוט?':'יחידות השרטוט'}</h2><p>${atUpload?`זיהיתי: <b>${cadUnitName(cur)}</b>. אם זה נכון – רק לאשר. לבדיקה מהירה: מודדים קיר או עמוד שהמידה שלו ידועה.`:`קובצי DWG/DXF משורטטים בגודל אמיתי, אז אין קנה מידה לבחור – רק באילו יחידות הקובץ שורטט. עכשיו: <b>${cadUnitName(cur)}</b>`}</p></div></div>
     <div class="mb"><div style="font-size:13px;color:var(--muted2)">${src}</div>
-      <div class="lbl" style="padding-top:6px">יחידה אחת בקובץ היא</div>
-      <div class="row" style="flex-wrap:wrap;gap:8px">${CAD_UNIT_OPTS.map(([v,n,e])=>`<button class="chip ${Math.abs(v/cur-1)<.01?'on':''}" data-m="${v}" style="min-height:48px">${n} <span class="mono" style="color:var(--muted)">${e}</span></button>`).join('')}</div>
+      <div class="lbl" style="padding-top:6px">לא יודעים באילו יחידות? בוחרים לפי גודל השרטוט שנראה הגיוני:</div>
+      <div class="row" style="flex-wrap:wrap;gap:8px">${CAD_UNIT_OPTS.map(([v,n,e])=>{const k=v/cur,a=Wm*k,b=Hm*k,big=Math.max(a,b),ok=big>=3&&big<=400;
+        return `<button class="chip ${Math.abs(k-1)<.01?'on':''}" data-m="${v}" style="min-height:56px;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 12px"><span>${n} <span class="mono" style="color:var(--muted)">${e}</span></span><span style="font-size:12px;color:${ok?'var(--muted)':'var(--muted2)'}">השרטוט ≈ ${cadSz(a)} × ${cadSz(b)}${ok?'':' · לא סביר'}</span></button>`}).join('')}</div>
       <div class="lbl" style="padding-top:6px">יחידות מידה בשרטוט ובכתב הכמויות</div>
       <div class="row" style="flex-wrap:wrap;gap:8px">${Object.entries(UNITS).map(([k,u])=>`<button class="chip ${cu===k?'on':''}" data-u="${k}" style="min-height:44px">${u.n} <span class="mono" style="color:var(--muted)">${u.e}</span></button>`).join('')}</div>
       <div style="font-size:13px;color:var(--muted2)">לא בטוח? סמן על התוכנית קו שהאורך שלו ידוע, ו-FALILO יחשב לבד.</div></div>
