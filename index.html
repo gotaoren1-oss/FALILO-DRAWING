@@ -125,7 +125,7 @@ html[data-theme=dark] .dcard .th{background:#2C2C2E}
 .tool:hover{background:var(--bg)}
 .tool.on{background:var(--warnbg);color:#B3261E;font-weight:700}
 .tool.on svg{stroke:var(--accent)}
-.stage{flex:1;position:relative;min-width:0;overflow:hidden;background:#FBFCFD;touch-action:none;user-select:none;-webkit-user-select:none}
+.stage{flex:1;position:relative;min-width:0;overflow:hidden;background:#FBFCFD;touch-action:auto;user-select:none;-webkit-user-select:none}
 html[data-theme=dark] .stage{background:#111113}
 .stage canvas.bg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .stage svg#sv{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -358,7 +358,7 @@ html[data-env=phone] .show-ph{display:inline-flex!important}
 .vtools{width:74px;flex:none;background:var(--card);border-left:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;overflow-y:auto;scrollbar-width:none}
 .vtools::-webkit-scrollbar{display:none}.vtools .sep{width:40px;height:1px;background:var(--line);margin:4px 0;flex:none}
 .vtools .tool{width:62px;min-height:52px;flex:none}.vtools .tool.on{background:var(--navy);color:#EAF1FF}.vtools .tool.on .i{stroke:#0B5FFF}
-.vstage{flex:1;position:relative;overflow:hidden;background:#E7E2D8;touch-action:none;user-select:none;-webkit-user-select:none}
+.vstage{flex:1;position:relative;overflow:hidden;background:#E7E2D8;touch-action:auto;user-select:none;-webkit-user-select:none}
 html[data-theme=dark] .vstage{background:#111113}
 #vc{position:absolute;inset:0}#vsv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .vann{cursor:pointer}.vann.sel path{filter:drop-shadow(0 0 2px #2563EB88)}
@@ -720,6 +720,9 @@ html[data-theme=dark] .hero .ht .k{color:#6AA2FF!important}
 html[data-env=phone] #coach{bottom:150px}
 @keyframes coachIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){#coach{animation:none}}
+
+.stage>canvas,.stage>svg,.vstage>canvas,.vstage>svg,#vc,#vsv{touch-action:none}
+.floatl{touch-action:pan-x;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 </style>
 </head>
 <body>
@@ -1260,7 +1263,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='31.12.2026-r8';
+const BUILD='31.12.2026-r9';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1687,7 +1690,7 @@ async function openPlanRuntime0(plan){
     const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
     /* DWG/DXF: drawn straight from the file's lines (layer by layer) – no need to render the PDF copy */
     let live=false;if(plan.cad){try{if(plan.pimg){const ib=await DB.blobGet(plan.pimg);PL.pimg=ib?await createImageBitmap(ib):null}else PL.pimg=null;await cadLoad();live=!!CADV.c}catch(e){console.warn('cad',e)}}
-    if(!live)await PL.page.render({canvasContext:ctx,viewport:PL.page.getViewport({scale:k}),annotationMode:pdfjs.AnnotationMode.ENABLE}).promise;
+    if(!live)await PL.page.render({canvasContext:smoothCtx(ctx),viewport:PL.page.getViewport({scale:k}),annotationMode:pdfjs.AnnotationMode.ENABLE}).promise;
     try{if(PL.over&&PL.over!==c){PL.over.width=0;PL.over.height=0}}catch(_){}PL.over=c;PL.overK=k;
     if(live){cadOverview();cadAutoBlocks();if(plan.pdfLive)readPlanData().catch(()=>{})}
   }else{
@@ -1726,13 +1729,15 @@ function drawBg(canvas,view,opts={}){
   const MK=S.drawing.mask;if(MK&&MK.length){ctx.fillStyle='#fff';for(const m of MK)ctx.fillRect(m[0]*s+ox,m[1]*s+oy,(m[2]-m[0])*s,(m[3]-m[1])*s)}
   ctx.globalAlpha=1;
 }
+/* plans saved in a PDF as a picture: pdf.js draws them pixel-blocky when zoomed (the PDF asks for no smoothing). Smooth them like a photo viewer does */
+function smoothCtx(ctx){try{Object.defineProperty(ctx,'imageSmoothingEnabled',{get(){return true},set(){},configurable:true});ctx.imageSmoothingQuality='high'}catch(e){}return ctx}
 async function sharpRender(canvas,s,ox,oy){
   if(CADV.c){if(CADV.tm){const win=[(-ox)/s,(-oy)/s,(canvas.width-ox)/s,(canvas.height-oy)/s];try{await cadWinUpdate(win)}catch(e){console.warn('tiles',e)}}cadSharp(canvas,s,ox,oy);return}
   if(!PL.page)return;try{PL.task&&PL.task.cancel()}catch(e){}
   const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;if(c.width*c.height>MAX_CANVAS)return;
   const ctx=c.getContext('2d');
   const vp=PL.page.getViewport({scale:s});
-  PL.task=PL.page.render({canvasContext:ctx,viewport:vp,transform:[1,0,0,1,ox,oy],background:'rgba(0,0,0,0)',annotationMode:LIB.pdf.AnnotationMode.ENABLE});
+  PL.task=PL.page.render({canvasContext:smoothCtx(ctx),viewport:vp,transform:[1,0,0,1,ox,oy],background:'rgba(0,0,0,0)',annotationMode:LIB.pdf.AnnotationMode.ENABLE});
   try{await PL.task.promise}catch(e){return}
   freeCanvas(PL.sharp&&PL.sharp.c);PL.sharp={c,s,ox,oy};if(typeof renderStage==='function')renderStage(true);
 }
@@ -2675,7 +2680,7 @@ function renderHead(){const d=S.drawing;$('#edName').textContent=d.name;$('#edSu
   renderFloat()}
 function renderFloat(){const d=S.drawing,p=d.plan;let sc='';
   if(p&&p.cad&&!p.pdfLive){const u=p.cadMpu==null?'מהקובץ':p.cadUsrc==='calib'?'מכויל':cadUnitName(p.cadMpu);sc=p.cadUsrc==='guess'?`<button class="tag" data-a="scale" style="border-color:var(--accent);color:var(--warn)" title="הקובץ לא מציין יחידות – כדאי לוודא">יחידות: ${u} · לבדוק</button>`:`<button class="tag dk" data-a="scale" title="המידות נלקחות ישירות מהקובץ">יחידות: ${u}</button>`}
-  else if(p&&p.kind==='pdf')sc=p.N?`<button class="tag dk" data-a="scale">1:${p.N}${d.scaleSrc?' · '+d.scaleSrc:''}</button>`:`<button class="tag" data-a="scale" style="border-color:var(--accent);color:var(--warn)">קבע קנה מידה</button>`;
+  else if(p&&p.kind==='pdf')sc=p.N?`<button class="tag dk" data-a="scale">1:${p.N}${d.scaleSrc&&S.env!=='phone'?' · '+d.scaleSrc:''}</button>`:`<button class="tag" data-a="scale" style="border-color:var(--accent);color:var(--warn)">קבע קנה מידה</button>`;
   else if(p)sc=p.mpp?`<button class="tag dk" data-a="scale">מכויל</button>`:`<button class="tag" data-a="scale" style="border-color:var(--accent);color:var(--warn)">כיול לפי קו ידוע</button>`;
   else sc=`<span class="tag dk">שרטוט חופשי · מטרים</span>`;
   const ph=layHidden('plan');const pg=pageShown()&&PAGE_LAY?`${PAGE_LAY.pk} · 1:${PAGE_LAY.N}`:'';$('#floatl').innerHTML=sc+`<button class="tag ${pageShown()?'dk':''}" data-a="pagetoggle">${ic('sheet')} דף${pg?' · '+pg:''}</button><button class="tag ${S.drawing.hideLabels?'':'dk'}" data-a="labtoggle" title="הצגה והסתרה של התוויות">${ic(S.drawing.hideLabels?'eyeoff':'eye')} תוויות</button>`+(p?`<button class="tag ${ph?'':'dk'}" data-a="plantoggle">${ic(ph?'eyeoff':'eye')} תוכנית מקור</button>${ph?'':`<label class="tag" title="שקיפות התוכנית" style="gap:6px"><input type="range" dir="ltr" data-bga min="0" max="100" step="5" value="${Math.round((d.bgAlpha??bgDef(d))*100)}" style="width:90px;accent-color:#0B5FFF"><span data-bgav style="min-width:34px">${Math.round((d.bgAlpha??bgDef(d))*100)}%</span></label>`}`:'')}
@@ -2734,7 +2739,7 @@ function renderPbarInner(el){
   if(S.tool==='line'){geoPbar(el);return}if(S.tool==='sym'){symPbar(el);return}
   if(S.tool==='item'||S.tool==='riser'){const its=lib().items.filter(i=>S.tool==='riser'?i.riser:!i.riser);if(S.tool==='riser'&&!its.some(i=>i.id===S.itemId))S.itemId=(its[0]||{}).id;if(S.tool==='item'&&!its.some(i=>i.id===S.itemId))S.itemId=(its[0]||{}).id;
     el.innerHTML=`<span class="lbl" style="padding:0 6px">${S.tool==='riser'?'עלייה מסוג':'אביזר'}</span>`+its.map(i=>`<button class="chip ${S.itemId===i.id?'on':''}" data-pitem="${i.id}">${symIcon(i.sym,i)}${esc(i.name)}</button>`).join('')+`<button class="chip" data-a="newitem" style="border-style:dashed">+ אביזר</button>`;return}
-  el.innerHTML=`<span class="lbl" style="padding:0 6px">משרטטים עם</span>`+lib().pipes.map(p=>`<button class="chip ${S.typeId===p.id?'on':''}" data-ptype="${p.id}"><span class="sw" style="background:${p.color}"></span>${esc(p.name)}</button>`).join('')+`<button class="chip" data-a="newtype" style="border-style:dashed">+ סוג</button>`}
+  el.innerHTML=`<span class="lbl" style="padding:0 6px">משרטטים עם</span>`+cleanTypes(S.typeId).map(p=>`<button class="chip ${S.typeId===p.id?'on':''}" data-ptype="${p.id}"><span class="sw" style="background:${p.color}"></span>${esc(p.name)}</button>`).join('')+`<button class="chip" data-a="newtype" style="border-style:dashed">+ סוג</button>`}
 function symIcon(sym,it){const sh=it&&!it.riser&&itemShape(it);return `<svg width="18" height="18" viewBox="-10 -10 20 20" aria-hidden="true">${sh?(sh==='round'?`<circle r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><circle r="2" fill="currentColor"/>`:`<rect x="-7" y="-7" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="-2.2" y="-2.2" width="4.4" height="4.4" fill="currentColor"/>`):symbolSVG(sym,0,0,7,'currentColor')}</svg>`}
 
 /* ---------- view ---------- */
@@ -3103,7 +3108,7 @@ function renderCard(){const host=$('#cardHost');if(!host)return;
     host.innerHTML=`<div class="card cmin" style="top:10px;right:50%;transform:translateX(50%);width:auto;flex-direction:row;align-items:center;gap:8px;padding:8px 10px"><b style="font-size:14px">${OBJ_NAME[o.t]||'פריט'} נוסף</b><button class="btn sm" data-a="cardmax">הגדרות ▾</button><button class="btn sm icon" data-a="selnone" aria-label="סגירה">${ic('close')}</button></div>`;return}
   if(S.sel.size>1){const os=[...S.sel].map(byId).filter(Boolean);const np=os.filter(o=>o.t==='pipe').length,ni=os.filter(o=>o.t==='item').length;const len=os.filter(o=>o.t==='pipe').reduce((a,o)=>a+pipeLen(o),0);
     host.innerHTML=`<div class="card selbar" style="top:12px;right:50%;transform:translateX(50%);width:auto;max-width:94%;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px"><b style="font-size:15px">${S.sel.size} נבחרו</b>${BOXCAD&&BOXCAD.s.length+BOXCAD.f.length?`<button class="chip" data-a="selcad">במקום זה: ${BOXCAD.s.length} קווים מהתוכנית</button>`:''}<span class="pill mu">${np} צינורות · ${fu(len,1)} ${curU().t}</span>${ni?`<span class="pill mu">${ni} אביזרים</span>`:''}
-      ${np?`<select class="f" id="selType" style="width:170px;min-height:38px"><option value="">החלפת סוג לכל הצינורות…</option>${lib().pipes.map(p=>`<option value="${p.id}">${esc((p.mat?p.mat+' ':'')+p.dia)}</option>`).join('')}</select>`:''}
+      ${np?`<select class="f" id="selType" style="width:170px;min-height:38px">${pipeTypeOptions('החלפת סוג לכל הצינורות…')}</select>`:''}
       <button class="btn sm" data-a="selok">${ic('check')}אישור</button><button class="btn sm" data-a="selall">${ic('selall')}הכל</button><button class="btn sm" data-a="sel2lib" title="שמירת מה שנבחר כפריט בספרייה שלי">${ic('plus')}לספרייה</button><button class="btn sm icon" data-a="dup" aria-label="שכפול">${ic('copy')}</button><button class="btn sm danger" data-a="del">${ic('trash')}מחיקה</button><button class="btn sm icon" data-a="selnone" aria-label="ביטול בחירה">${ic('close')}</button>
       <div class="row" style="flex-basis:100%;gap:6px;flex-wrap:wrap;align-items:center">${np&&ni?`<button class="chip" data-a="selonly" data-v="pipe">רק צינורות</button><button class="chip" data-a="selonly" data-v="item">רק אביזרים</button>`:''}
         <span style="font-size:13px;color:var(--muted)">גודל:</span><button class="btn sm" data-a="selscale" data-v="0.8">הקטנה −</button><button class="btn sm" data-a="selscale" data-v="1.25">הגדלה +</button><input class="f" id="selPct" inputmode="decimal" placeholder="%" style="width:70px;min-height:36px"><button class="btn sm" data-a="selscale" data-v="pct">החלה</button>
@@ -3121,7 +3126,7 @@ function renderCard(){const host=$('#cardHost');if(!host)return;
       ${(()=>{const n=t?objs().filter(q=>q.t==='pipe'&&q.typeId===t.id&&q.id!==o.id).length:0;return n?`<div style="font-size:12px;background:#FEF9C3;border-radius:8px;padding:5px 8px;color:#713F12">עוד ${n} צינורות מאותו סוג מודגשים בצהוב. סעיף, עובי וצבע משתנים לכולם. החלפת סוג למטה – רק לצינור הזה.</div>`:''})()}
       <div class="k2"><div class="kv"><small>אורך (${curU().t})</small><input id="cLen" inputmode="decimal" value="${fu(pipeLen(o))}"></div><div class="kv"><small>סעיף</small><input id="cSec" dir="ltr" style="font-size:15px;text-align:right" value="${esc(t?t.section:'')}" placeholder="—"></div></div>
       ${o.len!=null&&Math.abs(o.len-geo)>0.05?`<div style="font-size:12px;color:var(--muted)">אורך לפי השרטוט: ${fu(geo)} ${curU().t} · <button data-a="lenreset" style="border:0;background:none;color:var(--blue);padding:0;font-size:12px">חזרה לשרטוט</button></div>`:''}
-      <div class="lbl">שינוי מהיר</div><div class="chips">${lib().pipes.map(p=>`<button class="chip ${p.id===o.typeId?'on':''}" data-ctype="${p.id}"><span class="sw" style="background:${p.color};width:14px"></span>${esc(p.name)}</button>`).join('')}<button class="chip" data-a="newtype" style="border-style:dashed">+</button></div>
+      <div class="lbl">שינוי מהיר</div><div class="chips">${cleanTypes(o.typeId).map(p=>`<button class="chip ${p.id===o.typeId?'on':''}" data-ctype="${p.id}"><span class="sw" style="background:${p.color};width:14px"></span>${esc(p.name)}</button>`).join('')}<button class="chip" data-a="ctnew" style="border-style:dashed">＋ סוג חדש</button><button class="chip" data-a="ctedit" style="border-style:dashed">✎ עריכת הסוג</button></div>
       ${t?`<label class="vsl"><span>עובי הקו</span><input type="range" id="cPw" min="1" max="12" step=".2" value="${t.w||2.6}"><b>${(t.w||2.6).toFixed(1)}</b><label class="sw swc" title="צבע הסוג" style="background:${t.color};width:26px;height:26px;border-radius:50%;flex:none"><input type="color" id="cPc" value="${/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#2563EB'}"></label></label>`:''}
       <div class="row"><button class="btn sm grow" data-a="cuttool">${ic('cut')}חיתוך במקום</button><button class="btn sm grow" data-a="addriser">+ עלייה</button><button class="btn sm icon danger" data-a="del" aria-label="מחיקה">${ic('trash')}</button><button class="btn sm icon" data-a="dup" aria-label="שכפול" title="שכפול">${ic('copy')}</button></div>`}
   else if(o.t==='item'){const it=itemT(o.itemId);
@@ -3165,7 +3170,7 @@ document.addEventListener('change',e=>{if(e.target.id==='cIreal'&&cardFor){const
   if(id==='cTxt')mut(()=>{o.s=e.target.value});
   if(id==='cDimT')mut(()=>{o.txt=e.target.value.trim()})});
 document.addEventListener('change',e=>{if(!S.drawing)return;if(e.target.id==='cRoom'&&typeof cardFor==='string'){const i=+cardFor.slice(5);mut(()=>{S.drawing.ctx.rooms[i].s=e.target.value})}
-  if(e.target.id==='selType'&&e.target.value){const v=e.target.value;mut(()=>{for(const id of S.sel){const o=byId(id);if(o&&o.t==='pipe'){o.typeId=v;o.ok=true}}})}});
+  if(e.target.id==='selType'&&e.target.value){let v=e.target.value;if(v[0]==='_'){e.target.value='';pipeTypePick(v).then(id=>{if(id)mut(()=>{for(const sid of S.sel){const o=byId(sid);if(o&&o.t==='pipe'){o.typeId=id;o.ok=true}}});renderCard()});return}mut(()=>{for(const id of S.sel){const o=byId(id);if(o&&o.t==='pipe'){o.typeId=v;o.ok=true}}})}});
 
 /* ---------- side panel: quantities / checks / legend / plan ---------- */
 function renderSide(){const el=$('#sbody');if(!el)return;const ck=computeChecks();
@@ -3238,7 +3243,9 @@ async function onEdClick(e){
     case 'plantoggle':{const d=S.drawing;d.layers=d.layers||{};const st=d.layers.plan||{};d.layers.plan={...st,hidden:!st.hidden};PL.sharp=null;renderFloat();renderSide();renderStage();scheduleSave();break}
     case 'labtoggle':{mut(()=>{S.drawing.hideLabels=!S.drawing.hideLabels});PAGE_C=null;renderFloat();renderStage();toast(S.drawing.hideLabels?'התוויות מוסתרות (גם בדף ההגשה)':'התוויות מוצגות');break}
     case 'bgalpha':{const opts=[0,.15,.32,.5,.8];const cur=S.drawing.bgAlpha??bgDef();S.drawing.bgAlpha=opts[(opts.indexOf(cur)+1)%opts.length];S.drawing.hideBg=S.drawing.bgAlpha===0;PL.sharp=null;renderFloat();renderStage();scheduleSave();break}
-    case 'newtype':typeModal(null);break;case 'newitem':addToLibrary();break;
+    case 'newtype':typeModal(null);break;
+    case 'ctnew':{const o=cardFor&&byId(cardFor);typeModal(null).then(t=>{if(t&&o){mut(()=>{o.typeId=t.id;o.ok=true})}renderCard()});break}
+    case 'ctedit':{const o=cardFor&&byId(cardFor);const t=o&&pipeT(o.typeId);(t?typeModal(t):pipeTypePick('_edit')).then(()=>{renderCard();renderStage();renderPbar()});break}case 'newitem':addToLibrary();break;
     case 'okone':{const o=byId(cardFor);if(o)mut(()=>{o.ok=true});break}
     case 'okall':mut(()=>{for(const o of objs())if(o.ok===false&&!o.doubt)o.ok=true});break;
     case 'lenreset':{const o=byId(cardFor);if(o)mut(()=>{o.len=null});break}
@@ -4235,7 +4242,7 @@ async function vBase(i){if(VW.base[i])return;const key='vb:'+VW.meta.id+':'+i+(V
   vBusy(true,'מכין תצוגה…');VW.baseBusy=i;
   try{let slow=false;for(const L0 of [1100,IS_MOB?2400:3000]){const L=slow?Math.min(L0,2000):L0;const t0=performance.now();if(VW.pi!==i||!VW.page)return;const P=VW.pages[i];const s=Math.min(L/Math.max(P.w,P.h),4);const c=document.createElement('canvas');c.width=Math.round(P.w*s);c.height=Math.round(P.h*s);
     const ctx=c.getContext('2d',{alpha:false});ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
-    try{const t=VW.page.render({canvasContext:ctx,viewport:VW.page.getViewport({scale:s}),annotationMode:2,...(VW.ocg?{optionalContentConfigPromise:Promise.resolve(VW.ocg)}:{})});await t.promise}catch(e){if(e&&e.name==='RenderingCancelledException')return;throw e}
+    try{const t=VW.page.render({canvasContext:smoothCtx(ctx),viewport:VW.page.getViewport({scale:s}),annotationMode:2,...(VW.ocg?{optionalContentConfigPromise:Promise.resolve(VW.ocg)}:{})});await t.promise}catch(e){if(e&&e.name==='RenderingCancelledException')return;throw e}
     if(performance.now()-t0>700)slow=true;const old=VW.base[i];VW.base[i]={bmp:c,s};if(old&&old.bmp&&old.bmp!==c){old.bmp.width=0;old.bmp.height=0}vRender();if(L0===1100)vBusy(true,'משפר חדות…');
     if(L>1100){c.toBlob(b=>{if(b)DB.blobPut(key,b).catch(()=>{})},'image/png');if(i===0){const t=document.createElement('canvas');const k=360/Math.max(c.width,c.height);t.width=c.width*k;t.height=c.height*k;t.getContext('2d').drawImage(c,0,0,t.width,t.height);VW.meta.thumb=t.toDataURL('image/jpeg',.7);vPutMeta(VW.meta)}}}
   }finally{if(VW.baseBusy===i)VW.baseBusy=null;vBusy(false)}if(VW.pi===i)vDetailSoon()}
@@ -4245,7 +4252,7 @@ async function vDetail(){if(VW.kind!=='pdf'||!VW.page||VW.baseBusy===VW.pi)retur
   try{VW.dTask&&VW.dTask.cancel()}catch(e){}
   const st=vEl('#vstage');const W=st.clientWidth,H=st.clientHeight;const c=document.createElement('canvas');c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);const ctx=c.getContext('2d',{alpha:false});ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
   const vp=VW.page.getViewport({scale:k*dpr});const view={k,tx,ty,pi:VW.pi};
-  const task=VW.page.render({canvasContext:ctx,viewport:vp,transform:[1,0,0,1,tx*dpr,ty*dpr],annotationMode:2,...(VW.ocg?{optionalContentConfigPromise:Promise.resolve(VW.ocg)}:{})});VW.dTask=task;vBusy(true);
+  const task=VW.page.render({canvasContext:smoothCtx(ctx),viewport:vp,transform:[1,0,0,1,tx*dpr,ty*dpr],annotationMode:2,...(VW.ocg?{optionalContentConfigPromise:Promise.resolve(VW.ocg)}:{})});VW.dTask=task;vBusy(true);
   try{await task.promise;if(VW.dTask!==task)return;VW.detail={c,...view};vRender()}catch(e){}finally{if(VW.dTask===task){VW.dTask=null;vBusy(false)}}}
 function vBusy(on,txt){const b=vEl('#vbusy');if(!b)return;b.classList.toggle('on',!!on);b.textContent=txt||''}
 
@@ -5528,12 +5535,20 @@ async function finishCalib(a,b){const cur=D(a,b);const U=curU();const v=await pr
 /* the pipe-type list offered when defining pipes: real types (material + diameter) first, sorted; names taken from file layers only when they are already used in this drawing;
    then "new type" (free text) and "edit a type" */
 const diaN=d=>{const s=String(d||'');const m=s.match(/(\d+(?:\.\d+)?)\s*(?:\/\s*(\d+))?\s*"/);if(m)return (m[2]?+m[1]/+m[2]:+m[1])*25.4;const n=parseFloat(s.replace(/[^\d.]/g,''));return isNaN(n)?1e9:n};
-function pipeTypeOptions(first,extra){const L=lib();const used=new Set(objs().map(o=>o.typeId).filter(Boolean));const real=L.pipes.filter(p=>p.mat&&p.dia);const other=L.pipes.filter(p=>!(p.mat&&p.dia)&&used.has(p.id));
-  real.sort((x,y)=>String(x.mat).localeCompare(String(y.mat))||diaN(x.dia)-diaN(y.dia));const lab=p=>esc((p.mat?p.mat+' ':'')+(p.dia?diaTxt(p.dia):p.name));
-  return `<option value="">${first||'להגדיר כצינור…'}</option>${real.length?`<optgroup label="סוגי צינור">${real.map(p=>`<option value="${p.id}">${lab(p)}</option>`).join('')}</optgroup>`:''}${other.length?`<optgroup label="מהקובץ (בשימוש בשרטוט)">${other.map(p=>`<option value="${p.id}">${lab(p)}</option>`).join('')}</optgroup>`:''}<optgroup label="עוד">${extra||''}<option value="_new">＋ סוג חדש – לכתוב בעצמי…</option><option value="_edit">✎ עריכת סוג קיים…</option></optgroup>`}
+/* a type worth offering: material + diameter, or one the user wrote/edited. Names made from file layers (PIPE_LENG, 0-nikuz-data…) are not offered */
+const cleanType=p=>!!((p.mat&&p.dia)||p.user);
+const cleanTypes=cur=>{const L=lib().pipes.filter(p=>cleanType(p)||p.id===cur);return L.sort((x,y)=>(!cleanType(x))-(!cleanType(y))||String(x.mat||x.name).localeCompare(String(y.mat||y.name))||diaN(x.dia)-diaN(y.dia))};
+function pipeTypeOptions(first,extra,cur){const L=lib();const real=cleanTypes(cur);const other=[];
+  const lab=p=>esc((p.mat?p.mat+' ':'')+(p.dia?diaTxt(p.dia):p.name));
+  return `<option value="">${first||'להגדיר כצינור…'}</option>${real.length?`<optgroup label="סוגי צינור">${real.map(p=>`<option value="${p.id}" ${p.id===cur?'selected':''}>${lab(p)}</option>`).join('')}</optgroup>`:''}${other.length?`<optgroup label="מהקובץ (בשימוש בשרטוט)">${other.map(p=>`<option value="${p.id}">${lab(p)}</option>`).join('')}</optgroup>`:''}<optgroup label="עוד">${extra||''}<option value="_new">＋ סוג חדש – לכתוב בעצמי…</option><option value="_edit">✎ עריכת סוג קיים…</option></optgroup>`}
+/* any type list: "new type" / "edit a type" are answered here first, then the list's own handler gets the real type as if it was picked */
+document.addEventListener('change',async e=>{const el=e.target;if(!(el instanceof HTMLSelectElement))return;const v=el.value;if(v!=='_new'&&v!=='_edit')return;
+  e.stopImmediatePropagation();el.value='';const id=await pipeTypePick(v);
+  if(id){if(![...el.options].some(o=>o.value===id)){const t=pipeT(id);const o=document.createElement('option');o.value=id;o.textContent=t?((t.mat?t.mat+' ':'')+(t.dia?diaTxt(t.dia):t.name)):id;el.appendChild(o)}el.value=id;el.dispatchEvent(new Event('change',{bubbles:true}))}
+  else{if(typeof renderStage==='function')renderStage();if(typeof renderPbar==='function')renderPbar()}},true);
 /* turns the two special choices into a real type id (or null when cancelled) */
 async function pipeTypePick(v){if(v==='_new'){const t=await typeModal(null);return t?t.id:null}
-  if(v==='_edit'){const L=lib();const list=L.pipes.filter(p=>(p.mat&&p.dia)||objs().some(o=>o.typeId===p.id)).sort((x,y)=>(!(x.mat&&x.dia))-(!(y.mat&&y.dia))||String(x.mat).localeCompare(String(y.mat))||diaN(x.dia)-diaN(y.dia));
+  if(v==='_edit'){const L=lib();const list=cleanTypes();
     const id=await new Promise(res=>{const m=modal(`<div class="mh"><div><h2>איזה סוג לערוך?</h2><p>שינוי שם, קוטר, סעיף או צבע – מתעדכן בכל הצינורות מהסוג הזה</p></div></div><div class="mb"><div class="opts">${list.map(p=>`<button class="opt" data-ed="${p.id}" style="justify-content:flex-start;gap:10px;min-height:48px"><span style="width:22px;height:6px;border-radius:3px;background:${p.color}"></span><b>${esc((p.mat?p.mat+' ':'')+(p.dia?diaTxt(p.dia):p.name))}</b>${p.section?`<small class="mono" style="color:var(--muted)">${esc(p.section)}</small>`:''}</button>`).join('')||'<p>אין עדיין סוגים</p>'}</div></div><div class="mf"><button class="btn" data-x>סגירה</button></div>`);
       m.onclick=e=>{const b=e.target.closest('[data-ed]');if(b){closeModal(m);res(b.dataset.ed)}if(e.target.closest('[data-x]')){closeModal(m);res(null)}};m.addEventListener('closed',()=>res(null))});
     if(!id)return null;const t=await typeModal(pipeT(id));return null}
@@ -5550,7 +5565,7 @@ function typeModal(t,init={}){return new Promise(res=>{const isNew=!t;const v=t?
     <div class="mf"><button class="btn pri" data-ok>שמירה</button><button class="btn" data-x>ביטול</button>${!isNew?'<div class="sep"></div><button class="btn danger" data-del>מחיקה</button>':''}</div>`);
   m.onclick=async e=>{if(e.target.closest('[data-x]')){closeModal(m);res(null)}
     if(e.target.closest('[data-del]')){const used=objs().some(o=>o.typeId===t.id);if(!(await confirmModal(used?'הסוג בשימוש בשרטוט – למחוק?':'למחוק את סוג הצינור?',used?'הצינורות שלו יישארו בלי סוג':'הוא יימחק מהספרייה של הלקוח','מחיקה',true)))return;mut(()=>{S.project.lib.pipes=lib().pipes.filter(p=>p.id!==t.id)});closeModal(m);renderPbar();res(null)}
-    if(e.target.closest('[data-ok]')){v.mat=$('#tm',m).value.trim();v.dia=$('#td',m).value.trim();v.name=`${v.mat} ${v.dia}`.trim()||'צינור';v.section=$('#ts',m).value.trim();v.desc=$('#tq',m).value.trim();v.color=$('#tc',m).value;v.w=+$('#tw',m).value;
+    if(e.target.closest('[data-ok]')){v.mat=$('#tm',m).value.trim();v.dia=$('#td',m).value.trim();v.name=`${v.mat} ${v.dia}`.trim()||'צינור';v.section=$('#ts',m).value.trim();v.desc=$('#tq',m).value.trim();v.color=$('#tc',m).value;v.w=+$('#tw',m).value;v.user=true;
       mut(()=>{if(isNew)lib().pipes.push(v);else Object.assign(pipeT(v.id),v)});if(isNew)S.typeId=v.id;closeModal(m);renderPbar();res(v)}};m.addEventListener('closed',()=>res(null))})}
 async function addToLibrary(){const k=await new Promise(res=>{const m=modal(`<div class="mh"><div><h2>הוספה לספרייה</h2><p>${esc(S.project.name)}</p></div></div><div class="mb"><div class="lbl">מה מוסיפים?</div><div class="opts">
   <button class="opt" data-k="pipe"><b>צינור</b><span>סוג וקוטר · נרשם תמיד במטרים</span></button><button class="opt" data-k="u"><b>אביזר / שוחה / מחסום – ליחידה</b><span>נספר כמה יחידות יש בשרטוט</span></button>
@@ -5991,7 +6006,7 @@ function geoCard(o){if(S.geoCardFor!==o.id){S.geoCardFor=o.id;S.geoCardAt=Date.n
       ${!o.shape&&!o.closed?`<div class="kv"><small>חצים</small><select data-gsel="arrows" style="border:0;background:transparent;font-size:15px;font-weight:700;width:100%">${Object.entries(GEO_ARR).map(([k,v])=>`<option value="${k}" ${(o.arrows||'none')===k?'selected':''}>${v}</option>`).join('')}</select></div>`:''}
       ${o.shape||o.closed?`<div class="lbl">מילוי</div><div class="row vsw">${sw('fill','',o.fill||'')}${GEO_COLS.slice(1).map(c=>sw('fill',c,o.fill||'')).join('')}</div>`:''}`}
     ${colors}${o.pts.length===2&&!o.shape?`<div class="kv"><small>אורך (מ')</small><input data-glen inputmode="decimal" value="${fmtM(len)}"></div>`:''}
-    ${!o.shape&&!wall?`<div class="kv"><small>להפוך לצינור (נכנס לכתב הכמויות)</small><select data-g2pipe style="border:0;background:transparent;font-size:15px;font-weight:700;width:100%"><option value="">בחירת סוג וקוטר…</option>${lib().pipes.map(p=>`<option value="${p.id}">${esc((p.mat?p.mat+' ':'')+(p.dia?diaTxt(p.dia):p.name))}</option>`).join('')}</select></div>`:''}`}
+    ${!o.shape&&!wall?`<div class="kv"><small>להפוך לצינור (נכנס לכתב הכמויות)</small><select data-g2pipe style="border:0;background:transparent;font-size:15px;font-weight:700;width:100%">${pipeTypeOptions('בחירת סוג וקוטר…')}</select></div>`:''}`}
 function geoSet(o,k,v){mut(()=>{if(k==='chan'){o.chan=v;o.thick=(CHAN_TYPES[v]||CHAN_TYPES.aco)[1];return}if(k==='kind'){if(v==='wall'){o.kind='wall';o.thick=o.thick||geoDef().thick;o.mat=o.mat||geoDef().mat;delete o.shape;if(o.shape==='rect'){}}else delete o.kind}else o[k]=v});PAGE_C=null;renderStage();renderCard()}
 document.addEventListener('change',e=>{const t=e.target.closest('#card [data-gtext]');if(!t)return;const o=cardFor&&byId(cardFor);if(!o)return;geoSet(o,t.dataset.gtext,t.value.trim());renderCard()});
 document.addEventListener('click',e=>{const t=e.target.closest('#card [data-gset],#card [data-gact]');if(!t||Date.now()-(S.geoCardAt||0)<450)return;const o=cardFor&&byId(cardFor);if(!o)return;
@@ -6180,7 +6195,7 @@ function cadNearPt(w,tolW){const c=CADV.c;if(!c)return null;const kM=planK(S.dra
   const a=Math.floor(p[0]/cs),b=Math.floor(p[1]/cs);for(let y=b-1;y<=b+1;y++)for(let x=a-1;x<=a+1;x++){if(x<0||y<0||x>=GW||y>=CADV.GH)continue;const cc=x+y*GW;for(let t=cnt[cc];t<cnt[cc+1];t++){const j=idx[t];if(CADV.del[j]||cadHidden(c.lix[j]))continue;
     for(const e of [[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]]){const d=Math.hypot(e[0]-p[0],e[1]-p[1]);if(d<bd){bd=d;best=e}}}}for(const j of CADV.long||[]){if(CADV.del[j]||cadHidden(c.lix[j]))continue;for(const e of [[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]]){const d=Math.hypot(e[0]-p[0],e[1]-p[1]);if(d<bd){bd=d;best=e}}}return best?[best[0]*kM,best[1]*kM]:null}
 /* the whole drawn object a line belongs to: lines of the same layer joined end to end */
-function cadChain(j0){const c=CADV.c,P=c.segs,L=c.lix[j0];const out=new Set([j0]);const q=[j0];const eps=1e-3*Math.max(1,CADV.cs);const {cs,GW,cnt,idx}=CADV;
+function cadChain0(j0,out0){const c=CADV.c,P=c.segs,L=c.lix[j0];const out=out0||new Set([j0]);out.add(j0);const q=[j0];const eps=1e-3*Math.max(1,CADV.cs);const {cs,GW,cnt,idx}=CADV;
   while(q.length&&out.size<4000){const j=q.pop();for(const e of [[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]]){const a=Math.floor(e[0]/cs),b=Math.floor(e[1]/cs);if(a<0||b<0||a>=GW||b>=CADV.GH)continue;const cc=a+b*GW;
     for(let t=cnt[cc];t<cnt[cc+1];t++){const k=idx[t];if(out.has(k)||c.lix[k]!==L||CADV.del[k])continue;if(Math.hypot(P[k*4]-e[0],P[k*4+1]-e[1])<eps||Math.hypot(P[k*4+2]-e[0],P[k*4+3]-e[1])<eps){out.add(k);q.push(k)}}
       for(const k of CADV.long||[]){if(out.has(k)||c.lix[k]!==L||CADV.del[k])continue;if(Math.hypot(P[k*4]-e[0],P[k*4+1]-e[1])<eps||Math.hypot(P[k*4+2]-e[0],P[k*4+3]-e[1])<eps){out.add(k);q.push(k)}}}}
@@ -6192,6 +6207,27 @@ function cadToLines(ids){if(!ids||!ids.length)return [];const c=CADV.c,P=c.segs,
       if(eq(a,E)){pts.push(b)}else if(eq(b,E)){pts.push(a)}else if(eq(b,F)){pts.unshift(a)}else if(eq(a,F)){pts.unshift(b)}else continue;used.add(k);grew=true}}
     out.push({id:uid(),t:'line',pts,color:/^#?f{3,6}$/i.test(col)?'#1F2937':col,w:.25,dash:st.dash||'solid',arrows:'none'})}
   return out}
+/* a line in a plan is often broken by its own label ("CDA", "Ø110") or a symbol: carry on across such a gap when the next piece of the same layer
+   lies straight ahead (same direction, within a few metres) – so one click takes the whole run, not just the piece between two labels */
+function cadChain(j0){const c=CADV.c,P=c.segs,L=c.lix[j0];const out=new Set([j0]);cadChain0(j0,out);const {cs,GW,cnt,idx}=CADV;const pl=S.drawing&&S.drawing.plan;if(!pl)return [...out];
+  const kM=planK(pl),G=2.5/kM,LAT=.08/kM,SIN=Math.sin(4*Math.PI/180),eps=1e-3*Math.max(1,cs);const tried=new Set();
+  for(let round=0;round<200;round++){const deg=new Map();const key=(x,y)=>Math.round(x/eps)+','+Math.round(y/eps);
+    for(const j of out){for(const e of [0,2]){const kk=key(P[j*4+e],P[j*4+e+1]);deg.set(kk,(deg.get(kk)||0)+1)}}
+    let best=null;
+    for(const j of out){const len=Math.hypot(P[j*4+2]-P[j*4],P[j*4+3]-P[j*4+1]);if(len<1e-9)continue;
+      for(const e of [0,2]){const ex=P[j*4+e],ey=P[j*4+e+1];const tk=j+':'+e;if(tried.has(tk)||deg.get(key(ex,ey))!==1)continue;tried.add(tk);
+        const ox=P[j*4+(2-e)],oy=P[j*4+(2-e)+1];const dx=(ex-ox)/len,dy=(ey-oy)/len;
+        const x0=Math.min(ex,ex+dx*G)-LAT,x1=Math.max(ex,ex+dx*G)+LAT,y0=Math.min(ey,ey+dy*G)-LAT,y1=Math.max(ey,ey+dy*G)+LAT;
+        const cand=k=>{if(out.has(k)||c.lix[k]!==L||CADV.del[k])return;const kl=Math.hypot(P[k*4+2]-P[k*4],P[k*4+3]-P[k*4+1]);if(kl<1e-9)return;
+          const kx=(P[k*4+2]-P[k*4])/kl,ky=(P[k*4+3]-P[k*4+1])/kl;if(Math.abs(kx*dy-ky*dx)>SIN)return;
+          for(const f of [0,2]){const vx=P[k*4+f]-ex,vy=P[k*4+f+1]-ey;const al=vx*dx+vy*dy;if(al<=eps||al>G)continue;if(Math.abs(vx*dy-vy*dx)>LAT)continue;if(!best||al<best.al)best={k,al}}};
+        const a0=Math.max(0,Math.floor(x0/cs)),a1=Math.min(GW-1,Math.floor(x1/cs)),b0=Math.max(0,Math.floor(y0/cs)),b1=Math.min(CADV.GH-1,Math.floor(y1/cs));
+        for(let a=a0;a<=a1;a++)for(let b=b0;b<=b1;b++){const cc=a+b*GW;for(let t=cnt[cc];t<cnt[cc+1];t++)cand(idx[t])}
+        for(const k of CADV.long||[])cand(k);
+        if(best)break}
+      if(best)break}
+    if(!best)break;cadChain0(best.k,out);if(out.size>=4000)break}
+  return [...out]}
 
 /* ---------- click on the background: what it is, which layer, and what can be done ---------- */
 let CADFOR=null;
@@ -6203,7 +6239,7 @@ function cadCard(){const host=$('#cardHost');const h=CADFOR;const c=CADV.c;if(!h
     body=`<div style="font-size:13px">שם הבלוק: <b dir="ltr">${esc(q.name)}</b> · ${same} בקובץ</div><div class="kv"><small>להגדיר את הבלוק כאביזר או שוחה (נכנס לכתב הכמויות)</small><div class="row" style="gap:6px;margin:4px 0"><label class="row" style="gap:4px;font-size:13px"><input type="radio" name="cadBlkN" value="one" checked>רק הבלוק הזה</label><label class="row" style="gap:4px;font-size:13px"><input type="radio" name="cadBlkN" value="all">כל ה־${same} בקובץ</label></div><select id="cadBlk" style="border:0;background:transparent;font-size:15px;font-weight:700;width:100%"><option value="">בחירה…</option>${lib().items.map(i=>`<option value="${i.id}" ${map===i.id?'selected':''}>${esc(i.name)}</option>`).join('')}</select></div>`}
   host.innerHTML=`<div class="card" id="card"><div class="row" style="justify-content:space-between"><b style="font-size:16px">${what}</b><button class="btn sm danger" data-cad="del">${ic('trash')}מחיקה</button></div>
     <div style="font-size:13px;background:var(--bg);border-radius:10px;padding:7px 10px">שכבה: <b dir="ltr">${esc(nm)}</b></div>${body}
-    ${h.k==='seg'?`<div class="kv"><small>להגדיר את הקו הזה כצינור (נכנס לכתב הכמויות)</small><select id="cadPipe" style="border:0;background:transparent;font-size:15px;font-weight:700;width:100%"><option value="">בחירת סוג וקוטר…</option>${lib().pipes.map(p=>`<option value="${p.id}">${esc((p.mat?p.mat+' ':'')+(p.dia?diaTxt(p.dia):p.name))}</option>`).join('')}</select></div>
+    ${h.k==='seg'?`<div class="kv"><small>להגדיר את הקו הזה כצינור (נכנס לכתב הכמויות)</small><select id="cadPipe" style="border:0;background:transparent;font-size:15px;font-weight:700;width:100%">${pipeTypeOptions('בחירת סוג וקוטר…')}</select></div>
       <div class="kv"><small>להגדיר כאביזר / שוחה במקום הזה (נכנס לכתב הכמויות)</small><select id="cadItem" style="border:0;background:transparent;font-size:15px;font-weight:700;width:100%"><option value="">בחירת אביזר…</option>${lib().items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select></div>
       <div class="kv"><small>להעביר לשכבה שלי (הופך לקו שלנו)</small><select id="cadUl" style="border:0;background:transparent;font-size:14px;width:100%"><option value="">בחירת שכבה…</option>${ulList().map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('')}<option value="+">+ שכבה חדשה…</option></select></div>
       <div class="kv"><small>להעביר לשכבה אחרת בקובץ ה-${CADNAME()}</small><select id="cadMv" style="border:0;background:transparent;font-size:14px;width:100%" dir="ltr"><option value="">בחירת שכבה…</option>${(c.names||[]).map((n2,i)=>i===h.lay?'':`<option value="${i}">${esc(n2)}</option>`).join('')}</select></div>`:''}
