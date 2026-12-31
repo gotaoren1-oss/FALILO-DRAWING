@@ -185,6 +185,9 @@ html[data-theme=dark] .stage{background:#111113}
 .crow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .crow .swb{width:34px;height:34px;border-radius:9px;border:1px solid #0002;flex:none}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 20px;border-radius:12px;font-size:14px;z-index:200;box-shadow:0 8px 24px #0005;animation:mu .2s;max-width:90vw;text-align:center}
+/* a message never blocks the tools under it; on phone and tablet it sits above the bottom tool bar */
+.toast{pointer-events:none}.toast button,.toast a{pointer-events:auto}
+[data-env=phone] .toast,[data-env=touch] .toast{bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 .prog{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.prog>div{height:100%;background:var(--gold);transition:width .25s linear}
 .prog.run>div{background-image:linear-gradient(45deg,rgba(255,255,255,.28) 25%,transparent 25%,transparent 50%,rgba(255,255,255,.28) 50%,rgba(255,255,255,.28) 75%,transparent 75%);background-size:22px 22px;animation:progrun 1s linear infinite}@keyframes progrun{to{background-position:22px 0}}
 .menu{position:fixed;z-index:150;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px #1D1D1F30;padding:6px;min-width:200px;display:flex;flex-direction:column}
@@ -500,8 +503,13 @@ img,svg,canvas{max-width:100%}
 html[data-env=touch] .tools,html[data-env=pen] .tools{width:92px;gap:4px}
 html[data-env=touch] .tool,html[data-env=pen] .tool{width:80px;min-height:66px;font-size:13px;font-weight:500}
 html[data-env=touch] .tool .i,html[data-env=pen] .tool .i{width:26px;height:26px}
-html[data-env=phone] .tools{justify-content:space-around!important;overflow-x:hidden!important;height:70px!important}
-html[data-env=phone] .tools .tool{flex:1 1 0!important;min-width:0!important;font-size:12px}
+html[data-env=phone] .tools{justify-content:flex-start!important;overflow:hidden!important;height:70px!important;gap:0}
+[data-env=phone] .tools .trow{flex:1;min-width:0;display:flex;align-items:stretch;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;gap:2px}
+[data-env=phone] .tools .trow::-webkit-scrollbar{display:none}
+[data-env=phone] .tools .trow.more{-webkit-mask-image:linear-gradient(to right,transparent,#000 28px);mask-image:linear-gradient(to right,transparent,#000 28px)}
+[data-env=phone] .tools .trow.more.atend{-webkit-mask-image:none;mask-image:none}
+[data-env=phone] .tools .tool{flex:0 0 auto!important;min-width:68px!important;font-size:12px}
+[data-env=phone] .tools .tool.more{border-right:1px solid var(--line);padding-left:6px}
 html[data-env=phone] .tools .tool.more{color:var(--navy);font-weight:600}
 .tsheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:6px}
 .tsi{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--card);text-align:right;color:var(--ink);font:inherit;cursor:pointer}
@@ -1252,7 +1260,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='31.12.2026-r5';
+const BUILD='31.12.2026-r6';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -2674,8 +2682,12 @@ function renderFloat(){const d=S.drawing,p=d.plan;let sc='';
 
 /* ---------- tools & bars ---------- */
 function renderTools(){const T=Object.fromEntries(TOOLS.map(t=>[t[0],t]));T.erase=['erase','מחק','E'];const tb=k=>{const t=T[k];return `<button class="tool ${S.tool===k?'on':''}" data-tool="${k}" title="${t[1]}${t[2]&&S.env==='desktop'?' ('+t[2]+')':''} – ${TOOL_HINT[k]||''}">${ic(k)}<span>${t[1]}</span></button>`};
-  if(S.env==='phone'){const main=PHONE_MAIN.slice();if(!main.includes(S.tool)&&T[S.tool])main.push(S.tool);
-    $('#tools').innerHTML=main.map(tb).join('')+`<button class="tool more" data-a="toolsheet" title="כל הכלים">${ic('grid')}<span>כל הכלים</span></button>`;return}
+  /* phone: every tool in one row that slides sideways with a finger; "כל הכלים" stays beside it, outside the sliding part */
+  if(S.env==='phone'){const rest=TOOL_GROUPS.flatMap(g=>g[1]).filter(k=>T[k]&&!PHONE_MAIN.includes(k));const list=[...PHONE_MAIN,...rest];
+    const t=$('#tools');const old=t.querySelector('.trow');const keep=old?old.scrollLeft:0;
+    t.innerHTML=`<div class="trow">${list.map(tb).join('')}</div><button class="tool more" data-a="toolsheet" title="כל הכלים">${ic('grid')}<span>כל הכלים</span></button>`;
+    const row=t.querySelector('.trow');row.scrollLeft=keep;const fade=()=>{const max=row.scrollWidth-row.clientWidth;row.classList.toggle('more',max>4);row.classList.toggle('atend',Math.abs(row.scrollLeft)>=max-4)};
+    row.addEventListener('scroll',fade,{passive:true});requestAnimationFrame(()=>{fade();const on=row.querySelector('.tool.on');if(on){const r=on.getBoundingClientRect(),R=row.getBoundingClientRect();if(r.left<R.left||r.right>R.right)on.scrollIntoView({inline:'nearest',block:'nearest'})}});return}
   $('#tools').innerHTML=TOOL_GROUPS.map(([g,ks])=>`<div class="tgrp" aria-label="${g}">${ks.map(tb).join('')}</div>`).join('<div class="sep"></div>')+
   `<div class="sep"></div><button class="tool" data-a="automenu" title="שרטוט אוטומטי מהסימונים בתוכנית">${ic('brain')}<span>שרטוט לבד</span></button><button class="tool" data-a="planmenu" title="החלפת תוכנית, קנה מידה, ספרייה וסעיפים">${ic('file')}<span>תוכנית וקנ"מ</span></button><button class="tool" data-a="toolsheet" title="כל הכלים, עם חיפוש">${ic('grid')}<span>כל הכלים</span></button>`;fitTools()}
 /* the tool rail always fits the screen: if it is taller than the window, the less used tools step into "כל הכלים" (which says how many) – the active tool always stays */
@@ -2826,10 +2838,10 @@ function renderOverlay(){
     /* single marker per item: no extra 'unchecked' ring (the check tab lists them) */}
   // dims, texts, photos
   for(const o of d.objects){if(!objShown(o))continue;
-    if(o.t==='dim'){const a=toScr(o.a),b=toScr(o.b);const L=D(o.a,o.b);const ang=Math.atan2(b[1]-a[1],b[0]-a[0]);const nx=-Math.sin(ang)*(o.off||0)*v.k,ny=Math.cos(ang)*(o.off||0)*v.k;
+    if(o.t==='dim'){if(!o.ks)o.ks=v.k/m;const z=v.k/(o.ks*m);const a=toScr(o.a),b=toScr(o.b);const L=D(o.a,o.b);const ang=Math.atan2(b[1]-a[1],b[0]-a[0]);const nx=-Math.sin(ang)*(o.off||0)*v.k,ny=Math.cos(ang)*(o.off||0)*v.k;
       const A=[a[0]+nx,a[1]+ny],B=[b[0]+nx,b[1]+ny];let deg=ang*180/Math.PI;if(deg>90)deg-=180;if(deg<-90)deg+=180;const mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2;const sel=S.sel.has(o.id);
-      h+=`<g data-id="${o.id}" stroke="${sel?'#0B5FFF':'#0B1F33'}" stroke-width="1.2"><line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="transparent" stroke-width="22" style="pointer-events:stroke"/><line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}"/><line x1="${a[0]}" y1="${a[1]}" x2="${A[0]}" y2="${A[1]}" stroke-width=".8"/><line x1="${b[0]}" y1="${b[1]}" x2="${B[0]}" y2="${B[1]}" stroke-width=".8"/>`+
-        [A,B].map(P=>`<line x1="${P[0]-5}" y1="${P[1]+5}" x2="${P[0]+5}" y2="${P[1]-5}" stroke-width="1.6"/>`).join('')+`</g><text x="${mx}" y="${my-6}" font-size="${(o.fs||12)*m}" font-family="IBM Plex Mono" font-weight="600" text-anchor="middle" fill="#0B1F33" transform="rotate(${deg} ${mx} ${my})" style="paint-order:stroke;cursor:pointer" stroke="#fff" stroke-width="3" data-id="${o.id}">${esc(o.txt||fu(L))}</text>`}
+      h+=`<g data-id="${o.id}" stroke="${sel?'#0B5FFF':'#0B1F33'}" stroke-width="${Math.max(.5,1.2*z)}"><line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="transparent" stroke-width="22" style="pointer-events:stroke"/><line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}"/><line x1="${a[0]}" y1="${a[1]}" x2="${A[0]}" y2="${A[1]}" stroke-width="${Math.max(.4,.8*z)}"/><line x1="${b[0]}" y1="${b[1]}" x2="${B[0]}" y2="${B[1]}" stroke-width="${Math.max(.4,.8*z)}"/>`+
+        [A,B].map(P=>`<line x1="${P[0]-5*z}" y1="${P[1]+5*z}" x2="${P[0]+5*z}" y2="${P[1]-5*z}" stroke-width="${Math.max(.6,1.6*z)}"/>`).join('')+`</g><text x="${mx}" y="${my-6*z}" font-size="${(o.fs||12)*m*z}" font-family="IBM Plex Mono" font-weight="600" text-anchor="middle" fill="#0B1F33" transform="rotate(${deg} ${mx} ${my})" style="paint-order:stroke;cursor:pointer" stroke="#fff" stroke-width="${3*Math.min(1,z)+.5}" data-id="${o.id}">${esc(o.txt||fu(L))}</text>`}
     else if(o.t==='text'){const p=toScr([o.x,o.y]);const f2=clamp((o.size||3.5)*3.2*m,11,40);const sel=S.sel.has(o.id);
       h+=`<text data-id="${o.id}" x="${p[0]}" y="${p[1]}" font-size="${f2}" font-weight="600" fill="${sel?'#FF6A13':o.color||'#0B1F33'}" text-anchor="middle" direction="${isHe(o.s)?'rtl':'ltr'}" style="paint-order:stroke;cursor:move" stroke="#fff" stroke-width="3">${esc(o.s)}</text>`}
     else if(o.t==='photo'){const p=toScr([o.x,o.y]);const sel=S.sel.has(o.id);h+=`<g data-id="${o.id}"><circle cx="${p[0]}" cy="${p[1]}" r="${14*m}" fill="${sel?'#FF6A13':'#0B1F33'}" stroke="#fff" stroke-width="3"/><text x="${p[0]}" y="${p[1]+4.5}" font-size="${13*m}" font-weight="600" text-anchor="middle" fill="#fff" font-family="IBM Plex Mono">${o.n||'•'}</text></g>`}
@@ -2920,7 +2932,7 @@ function onDown(e){CARDMIN=false;if(S.tpOpen){S.tpOpen=false;renderPbar()}
     case 'line':geoDown(p,w,e);return;
     case 'sym':{if(!SYMS[S.symId])return;const o={id:uid(),t:'sym',sid:S.symId,x:w[0],y:w[1],rot:0};if(S.symView==='side'&&SYM_ELEV[S.symId])o.view='side';mut(()=>objs().push(o));newCard(o.id);renderStage();renderCard();return}
     case 'region':tmp={k:'rect',a:w,b:w};return;
-    case 'dim':case 'calib':{const sn=S.tool==='dim'?nearestPipePoint(w,14):null;if(tmp&&tmp.k==='line'&&tmp.wait){tmp.wait=false;tmp.b=sn?sn.p:w;return}tmp={k:'line',a:sn?sn.p:w,b:sn?sn.p:w};return}
+    case 'dim':case 'calib':{const sn=S.tool==='dim'?(geoSnap(w)||nearestPipePoint(w,10)):null;if(tmp&&tmp.k==='line'&&tmp.wait){tmp.wait=false;tmp.b=sn?sn.p:w;return}tmp={k:'line',a:sn?sn.p:w,b:sn?sn.p:w};return}
   }
 }
 function onMove(e){{const q=PTR.get(e.pointerId);if(q){const np=ptOf(e);if(D(np,q.p)>8)clearTimeout(lpT)}}
@@ -2941,7 +2953,7 @@ function onMove(e){{const q=PTR.get(e.pointerId);if(q){const np=ptOf(e);if(D(np,
     return}
   if(S.tool==='line'&&geoMove(w,e))return;
   if(tmp){if(tmp.k==='stroke'){const last=tmp.scr[tmp.scr.length-1];if(Math.hypot(p[0]-last[0],p[1]-last[1])<1.5)return;tmp.scr.push(p);tmp.raw.push(w);const sn=nearestPipePoint(w,16);snapMark=sn&&sn.o.id!==(tmp.startSnap&&tmp.startSnap.o.id)?sn.p:null;renderStage();showLoupe(p,e);return}
-    if(tmp.k==='rect'||tmp.k==='line'){let b=w;if(tmp.k==='line'){const sn=S.tool==='dim'?nearestPipePoint(w,14):null;if(sn){b=sn.p;snapMark=sn.p}else{snapMark=null;const dx=b[0]-tmp.a[0],dy=b[1]-tmp.a[1];if(Math.abs(dx)<Math.abs(dy)*.08)b=[tmp.a[0],b[1]];else if(Math.abs(dy)<Math.abs(dx)*.08)b=[b[0],tmp.a[1]]}}tmp.b=b;renderStage();return}}
+    if(tmp.k==='rect'||tmp.k==='line'){let b=w;if(tmp.k==='line'){const sn=S.tool==='dim'?(geoSnap(w)||nearestPipePoint(w,10)):null;if(sn){b=sn.p;snapMark=sn.p}else{snapMark=null;const dx=b[0]-tmp.a[0],dy=b[1]-tmp.a[1];if(Math.abs(dx)<Math.abs(dy)*.08)b=[tmp.a[0],b[1]];else if(Math.abs(dy)<Math.abs(dx)*.08)b=[b[0],tmp.a[1]]}}tmp.b=b;renderStage();return}}
   if(clickPts){clickPts.hover=orthoTo(clickPts[clickPts.length-1],w);renderStage()}
 }
 /* where a pipe end lands on an item: the center is preferred; on a manhole's outline it can join at any point */
@@ -2994,7 +3006,7 @@ async function onUp(e){clearTimeout(lpT);
       mut(()=>{d.ctx.segs=cut(d.ctx.segs);if(d.ctx.strong)d.ctx.strong=cut(d.ctx.strong);if(d.ctx.rooms)d.ctx.rooms=d.ctx.rooms.filter(q=>!inside(q.x,q.y))});SV.dataset.ck='';if(gone.length)toast(`${gone.length} נמחקו · ביטול מחזיר`);return}
     if((r.x1-r.x0)*S.view.k>20)regionAuto(r);renderStage();return}
   if(t.k==='line'){if(D(toScr(t.a),toScr(t.b))<8){/* a tap: the second tap gives the end (or drag in one go) */if(!t.wait&&(S.tool==='dim'||S.tool==='calib')&&!t.tapped){t.wait=true;t.tapped=true;tmp=t;hint('לוחצים בנקודה השנייה');renderStage();return}renderStage();return}
-    if(S.tool==='dim')mut(()=>objs().push({id:uid(),t:'dim',a:t.a,b:t.b,off:12/S.view.k}));
+    if(S.tool==='dim')mut(()=>objs().push({id:uid(),t:'dim',a:t.a,b:t.b,off:12/S.view.k,ks:S.view.k/envMul()}));
     else if(S.tool==='calib')finishCalib(t.a,t.b);return}
 }
 let spaceDown=false,rPanAt=0;
