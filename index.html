@@ -203,6 +203,7 @@ table.t input:focus{border-color:var(--blue);background:var(--card);outline:none
 #sh{position:fixed;inset:0;display:flex;flex-direction:column;background:#5B6B7E;z-index:50}
 .shbody{flex:1;display:flex;min-height:0}
 .shview{flex:1;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:28px}
+.shview{position:relative}.shbg{position:sticky;bottom:12px;align-self:flex-end;margin-inline-start:-100%;flex:none;font-size:13px;font-weight:500;color:#1D1D1F;background:#FFFFFFE6;border:1px solid #0000001F;border-radius:99px;padding:6px 14px;box-shadow:0 4px 14px #0002;pointer-events:none}
 .shview .paper{background:#fff;box-shadow:0 20px 60px #0006;flex:none}
 .shside{width:320px;flex:none;background:var(--card);overflow:auto;padding:18px;display:flex;flex-direction:column;gap:16px;border-right:1px solid var(--line)}
 
@@ -1280,7 +1281,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='31.12.2026-r15';
+const BUILD='31.12.2026-r16';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1731,7 +1732,7 @@ function closePlanRuntime(){freeCanvas(PL.sharp&&PL.sharp.c);freeCanvas(PL.over)
 /* draw background: fast overview immediately, sharp render after a short pause */
 function drawBg(canvas,view,opts={}){
   const plan=S.drawing&&S.drawing.plan;const dpr=Math.min(window.devicePixelRatio||1,2);
-  const W=canvas.clientWidth,H=canvas.clientHeight;if(canvas.width!==Math.round(W*dpr)||canvas.height!==Math.round(H*dpr)){canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr)}
+  const [W,H]=elWH(canvas);if(canvas.width!==Math.round(W*dpr)||canvas.height!==Math.round(H*dpr)){canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr)}
   const ctx=canvas.getContext('2d');ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
   if(!plan||!PL.over||S.drawing.hideBg||layHidden('plan'))return;
   const k=planK(plan);                       // m per plan unit
@@ -2778,7 +2779,10 @@ function renderPbarInner(el){
 function symIcon(sym,it){const sh=it&&!it.riser&&itemShape(it);return `<svg width="18" height="18" viewBox="-10 -10 20 20" aria-hidden="true">${sh?(sh==='round'?`<circle r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><circle r="2" fill="currentColor"/>`:`<rect x="-7" y="-7" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="-2.2" y="-2.2" width="4.4" height="4.4" fill="currentColor"/>`):symbolSVG(sym,0,0,7,'currentColor')}</svg>`}
 
 /* ---------- view ---------- */
-const stageWH=()=>[STG.clientWidth,STG.clientHeight];
+/* element sizes kept by a ResizeObserver: reading clientWidth right after a big redraw forces a full layout (long stalls on big drawings) */
+const SZ=new WeakMap();let SZ_RO=null;
+function elWH(el){let v=SZ.get(el);if(v&&v[0])return v;v=[el.clientWidth,el.clientHeight];if(typeof ResizeObserver!=='undefined'){if(!SZ_RO)SZ_RO=new ResizeObserver(es=>{let ch=false;for(const e of es){const t=e.target,o=SZ.get(t),n=[t.clientWidth,t.clientHeight];if(!o||o[0]!==n[0]||o[1]!==n[1])ch=true;SZ.set(t,n)}if(ch&&SV)renderStage()});SZ.set(el,v);try{SZ_RO.observe(el)}catch(e){}}return v}
+const stageWH=()=>elWH(STG);
 const toScr=p=>[(p[0]-S.view.x)*S.view.k,(p[1]-S.view.y)*S.view.k];
 const toW=(x,y)=>[x/S.view.k+S.view.x,y/S.view.k+S.view.y];
 function contentBox(){const pts=[];for(const o of objs()){if(o.pts)pts.push(...o.pts);else if(o.x!=null)pts.push([o.x,o.y]);if(o.a)pts.push(o.a,o.b)}
@@ -2840,6 +2844,10 @@ function renderPage(){const el=$('#wpage');if(!el)return;const d=S.drawing;if(!d
      The printed layout (with its own label places) appears only when "דף" is on */
   if(!SHOW){if(el.innerHTML)el.innerHTML='';el.dataset.k='';PAGE_C=null;SV.classList.remove('paged');return}
   if(PAGE_C&&el.dataset.k===PAGE_C)return;
+  {const now=performance.now();if(PAGE_COST>40&&now-PAGE_AT<PAGE_COST*4){clearTimeout(PAGE_T);PAGE_T=setTimeout(()=>{PAGE_AT=0;try{renderPage()}catch(e){}},Math.min(600,PAGE_COST*3));return}PAGE_AT=now}
+  const pt0=performance.now();try{return renderPage0(el,d,SHOW)}finally{PAGE_COST=performance.now()-pt0}}
+let PAGE_AT=0,PAGE_T=0,PAGE_COST=0;
+function renderPage0(el,d,SHOW){
   try{const r=sheetSVG(d,S.project,{page:0,frameOnly:true,labelsOnly:true,noFrame:!SHOW});if(SHEET_LAB_NEW){SHEET_LAB_NEW=false;scheduleSave()}const lay=r.lay;if(!lay){el.innerHTML='';return}const s=1000/lay.N;const bb=lay.bb;const cx=(bb.x0+bb.x1)/2,cy=(bb.y0+bb.y1)/2,acx=(lay.area.x0+lay.area.x1)/2,acy=(lay.area.y0+lay.area.y1)/2;
     const wx=cx-acx/s,wy=cy-acy/s,ww=lay.pw/s,wh=lay.ph/s;const inner=r.svg.replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'');
     el.innerHTML=`${SHOW&&!d.plan?`<rect x="${wx+ww*.004}" y="${wy+wh*.006}" width="${ww}" height="${wh}" fill="#00000014"/><rect x="${wx}" y="${wy}" width="${ww}" height="${wh}" fill="#fff"/>`:''}<svg x="${wx}" y="${wy}" width="${ww}" height="${wh}" viewBox="0 0 ${lay.pw} ${lay.ph}" overflow="visible" style="direction:ltr">${inner}</svg>`;
@@ -2848,9 +2856,16 @@ let PAGE_LAY=null;
 /* the submission page is drawn over the work only when asked: on a DWG it is off until turned on in that drawing */
 const pageShown=(d=S.drawing)=>d&&d.plan&&d.plan.cad?!!d.showPage:!!PREF.showPage;
 function fitPage(){if(PAGE_LAY&&pageShown()){const b=PAGE_LAY.box;fitView({x0:b[0],y0:b[1],x1:b[2],y1:b[3]})}else fitView()}
+/* boxes already taken by labels, kept in a grid so checking a new box looks only at its neighbours (was every box – slow with thousands of pipes) */
+function boxSet(cell){const G=new Map();const all=[];const key=(a,b)=>a*73856093^b*19349663;const cells=(x0,y0,x1,y1,f)=>{const a0=Math.floor(x0/cell),a1=Math.floor(x1/cell),b0=Math.floor(y0/cell),b1=Math.floor(y1/cell);if((a1-a0+1)*(b1-b0+1)>4096){f(null);return}for(let a=a0;a<=a1;a++)for(let b=b0;b<=b1;b++)f(key(a,b))};
+  const box=r=>Array.isArray(r)?r:[r.x0,r.y0,r.x1,r.y1];const big=[];
+  return {push(r){const bb=box(r);all.push(r);cells(bb[0],bb[1],bb[2],bb[3],k=>{if(k==null){big.push(r);return}let L=G.get(k);if(!L)G.set(k,L=[]);L.push(r)})},
+    some(fn){return all.some(fn)},
+    hits(x0,y0,x1,y1){let hit=false;const t=r=>{const bb=box(r);return !(x1<bb[0]||x0>bb[2]||y1<bb[1]||y0>bb[3])};for(const r of big)if(t(r))return true;cells(x0,y0,x1,y1,k=>{if(hit)return;if(k==null){hit=all.some(t);return}const L=G.get(k);if(L)for(const r of L)if(t(r)){hit=true;return}});return hit},
+    get length(){return all.length}}}
 function renderOverlay(){
-  const d=S.drawing,v=S.view,m=envMul();let h='';const placed=[];const [W,H]=stageWH();
-  const fits=(x,y,w,hh)=>{const r={x0:x-w/2-3,y0:y-hh/2-3,x1:x+w/2+3,y1:y+hh/2+3};if(placed.some(p=>!(r.x1<p.x0||r.x0>p.x1||r.y1<p.y0||r.y0>p.y1)))return false;placed.push(r);return true};
+  const d=S.drawing,v=S.view,m=envMul();let h='';const placed=boxSet(48);const [W,H]=stageWH();
+  const fits=(x,y,w,hh)=>{const r={x0:x-w/2-3,y0:y-hh/2-3,x1:x+w/2+3,y1:y+hh/2+3};if(placed.hits(r.x0,r.y0,r.x1,r.y1))return false;placed.push(r);return true};
   // grids
   if(d.ctx&&d.ctx.grids&&!d.ctxHidden&&!layHidden('ctx:grids')&&(d.ctx.style==='clean'||!d.plan))for(const g of d.ctx.grids){const a=g.axis==='v'?toScr([g.c,g.a]):toScr([g.a,g.c]),b=g.axis==='v'?toScr([g.c,g.b]):toScr([g.b,g.c]);
     h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#94A3B8" stroke-width="1" stroke-dasharray="14 4 2 4"/>`;
@@ -2862,9 +2877,12 @@ function renderOverlay(){
   for(const o of d.objects)if(o.t==='item'){const q=toScr([o.x,o.y]);placed.push({x0:q[0]-10,y0:q[1]-10,x1:q[0]+10,y1:q[1]+10})}
   // pipe labels (when the page is shown, labels come from the page itself – exactly as they will print, and they don't move with zoom)
   const PAGED=PAGE_LAY&&$('#wpage')&&$('#wpage').innerHTML;
-  for(const o of d.objects){if(PAGED)break;if(o.t!=='pipe'||!objShown(o))continue;const ed=objEditable(o);const t=pipeT(o.typeId);if(pipeLen(o)<0.05&&!S.sel.has(o.id))continue;const lab=pipeLabel(t,pipeLen(o));
+  for(const o of d.objects){if(PAGED||d.hideLabels)break;if(o.t!=='pipe'||!objShown(o))continue;
     let best=-1,bl=0;for(let i=1;i<o.pts.length;i++){const l=D(o.pts[i-1],o.pts[i]);if(l>bl){bl=l;best=i}}if(best<0)continue;
-    const a=toScr(o.pts[best-1]),b=toScr(o.pts[best]);const sl=Math.hypot(b[0]-a[0],b[1]-a[1]);const fs=clamp(v.k*.32,8.5,12)*(S.env==='desktop'?1:1.1);const lw=lab.length*fs*.6+12;
+    const a=toScr(o.pts[best-1]),b=toScr(o.pts[best]);const sl=Math.hypot(b[0]-a[0],b[1]-a[1]);const selO=S.sel.has(o.id);
+    if(!selO&&(Math.max(a[0],b[0])<-80||Math.min(a[0],b[0])>W+80||Math.max(a[1],b[1])<-80||Math.min(a[1],b[1])>H+80))continue;   /* off screen */
+    if(!selO&&sl<14&&!((d.labels||{})['c:'+o.id]))continue;   /* too small to label at this zoom */
+    const ed=objEditable(o);const t=pipeT(o.typeId);if(pipeLen(o)<0.05&&!selO)continue;const lab=pipeLabel(t,pipeLen(o));const fs=clamp(v.k*.32,8.5,12)*(S.env==='desktop'?1:1.1);const lw=lab.length*fs*.6+12;
     let ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;const nx=-(b[1]-a[1])/sl,ny=(b[0]-a[0])/sl;
     let ok=false,cx,cy,lead='';const vert=Math.abs(ang)>45;const mv=(d.labels||{})['c:'+o.id];
     if(mv&&mv.wx!=null){const wa=o.pts[best-1],wb=o.pts[best];const am=[(wa[0]+wb[0])/2,(wa[1]+wb[1])/2];const ap=toScr(am);const q=toScr([am[0]+mv.wx,am[1]+mv.wy]);cx=q[0];cy=q[1];ang=0;ok=true;
@@ -3293,17 +3311,29 @@ function renderSide(){const el=$('#sbody');if(!el)return;const ck=computeChecks(
       `<div class="lbl" style="padding:14px 4px 8px">אביזרים</div>`+lib().items.map(i=>`<div class="qrow" data-editem="${i.id}"><span style="width:26px;display:flex;justify-content:center">${symIcon(i.sym,i)}</span><div class="d"><div>${esc(i.name)}</div><div class="c">${i.unit==='none'?'לא נספר':i.unit==='m'?'מטר':'יחידה'} · ${esc(i.section||'ללא סעיף')}</div></div>${ic('pen')}</div>`).join('');
     $('#sfoot').innerHTML=`<button class="btn sm acc" data-a="newitem">${ic('plus')}הוספה לספרייה</button><button class="btn sm" data-a="sections">סעיפים</button>`}
 }
-function computeChecks(){const d=S.drawing;const list=[],good=[];if(!d)return {list,good,issues:0};const pipes=d.objects.filter(o=>o.t==='pipe');
+/* segments of many pipes in a 1 m grid: neighbours without comparing every pipe with every pipe */
+function segGrid(list,cs){const m=new Map();for(const o of list){const P=o.pts;if(!P)continue;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i];const x0=Math.floor(Math.min(a[0],b[0])/cs),x1=Math.floor(Math.max(a[0],b[0])/cs),y0=Math.floor(Math.min(a[1],b[1])/cs),y1=Math.floor(Math.max(a[1],b[1])/cs);
+    if((x1-x0+1)*(y1-y0+1)>4000){(m.get('L')||m.set('L',[]).get('L')).push([o,a,b]);continue}for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const k=x+','+y;(m.get(k)||m.set(k,[]).get(k)).push([o,a,b])}}}
+  return {near(p,r,f){const seen=new Set();const x0=Math.floor((p[0]-r)/cs),x1=Math.floor((p[0]+r)/cs),y0=Math.floor((p[1]-r)/cs),y1=Math.floor((p[1]+r)/cs);const L0=m.get('L');if(L0)for(const s of L0)if(f(s[0],s[1],s[2]))return true;
+    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const L=m.get(x+','+y);if(!L)continue;for(const s of L){if(seen.has(s))continue;seen.add(s);if(f(s[0],s[1],s[2]))return true}}return false}}}
+/* the checks are heavy on big drawings: during a burst of edits the last result is shown and they run again once the hand rests */
+let CK_MEMO=null,CK_T=0;
+function computeChecks(){const d0=S.drawing,now=performance.now();if(CK_MEMO&&CK_MEMO.d===d0&&CK_MEMO.n===(d0&&d0.objects.length)){if(!CK_MEMO.stale&&now-CK_MEMO.at<(CK_MEMO.big?4000:30))return CK_MEMO.r;if(CK_MEMO.big&&now-CK_MEMO.at<1500){clearTimeout(CK_T);CK_T=setTimeout(()=>{if(S.drawing!==d0||!CK_MEMO||!CK_MEMO.stale)return;CK_MEMO=null;try{renderSide();renderHead()}catch(e){}},350);return CK_MEMO.r}}
+  const t=performance.now();const r=computeChecks0();CK_MEMO={d:d0,n:d0&&d0.objects.length,r,at:now,big:performance.now()-t>25,stale:false};return r}
+_onChanged.unshift(()=>{if(CK_MEMO)CK_MEMO.stale=true});
+function computeChecks0(){const d=S.drawing;const list=[],good=[];if(!d)return {list,good,issues:0};const pipes=d.objects.filter(o=>o.t==='pipe');
   const untyped=pipes.filter(o=>!pipeT(o.typeId));if(untyped.length)list.push({text:`${untyped.length} צינורות בלי סוג`,ids:untyped.map(o=>o.id)});else if(pipes.length)good.push('לכל הצינורות יש סוג');
   const dbt=d.objects.filter(isDoubt);if(dbt.length)list.unshift({text:`${dbt.length} מסומנים בענן אדום – התוכנה לא בטוחה, צריך לבחור את הנכון`,ids:dbt.map(o=>o.id),red:1});
   const unver=d.objects.filter(o=>o.ok===false&&!o.doubt);if(unver.length)list.push({text:`${unver.length} פריטים מהשרטוט האוטומטי טרם נבדקו`,ids:unver.map(o=>o.id)});
   // near-miss gaps: an open end that almost touches another pipe
-  const gaps=[];for(const o of pipes)for(const e of [o.pts[0],o.pts[o.pts.length-1]]){let conn=false,near=Infinity;
-    for(const q of pipes){if(q===o)continue;const [dd]=distPoly(e,q.pts);if(dd<0.03){conn=true;break}near=Math.min(near,dd)}
-    if(!conn&&!d.objects.some(i=>i.t==='item'&&D([i.x,i.y],e)<0.05)&&near<0.9)gaps.push({o,e})}
+  const gaps=[];{const G=segGrid(pipes,1),IG=new Map();for(const i of d.objects)if(i.t==='item'){const k=Math.floor(i.x/1)+','+Math.floor(i.y/1);(IG.get(k)||IG.set(k,[]).get(k)).push(i)}
+    const itemNear=e=>{const cx=Math.floor(e[0]),cy=Math.floor(e[1]);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=IG.get((cx+a)+','+(cy+b));if(L)for(const i of L)if(D([i.x,i.y],e)<0.05)return true}return false};
+    for(const o of pipes){if(!o.pts||o.pts.length<2)continue;for(const e of [o.pts[0],o.pts[o.pts.length-1]]){let conn=false,near=Infinity;
+      G.near(e,1,(q,a,b)=>{if(q===o)return;const dd=distSeg(e,a,b);if(dd<0.03){conn=true;return true}if(dd<near)near=dd});
+      if(!conn&&near<0.9&&!itemNear(e))gaps.push({o,e})}}}
   if(gaps.length)list.push({text:`${gaps.length} קצוות כמעט מחוברים (רווח קטן)`,ids:gaps.map(g=>g.o.id),pt:gaps[0].e});else if(pipes.length)good.push('אין רווחים קטנים בין צינורות');
   // overlap with previous months
-  const bl=(d.billed||[]).filter(o=>o.t==='pipe');if(bl.length){const dup=pipes.filter(o=>{let tot=0,ov=0;for(let i=1;i<o.pts.length;i++){const a=o.pts[i-1],b=o.pts[i],L=D(a,b);tot+=L;const n=Math.max(2,Math.ceil(L/0.5));let c=0;for(let j=0;j<=n;j++){const p=[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n];if(bl.some(q=>distPoly(p,q.pts)[0]<0.2))c++}ov+=L*c/(n+1)}return tot>0&&ov/tot>.5});
+  const bl=(d.billed||[]).filter(o=>o.t==='pipe');if(bl.length){const BG=segGrid(bl,1);const dup=pipes.filter(o=>{let tot=0,ov=0;for(let i=1;i<o.pts.length;i++){const a=o.pts[i-1],b=o.pts[i],L=D(a,b);tot+=L;const n=Math.max(2,Math.ceil(L/0.5));let c=0;for(let j=0;j<=n;j++){const p=[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n];if(BG.near(p,0.2,(q,a,b)=>distSeg(p,a,b)<0.2))c++}ov+=L*c/(n+1)}return tot>0&&ov/tot>.5});
     if(dup.length)list.push({text:`${dup.length} קטעים כבר הוגשו בחודש קודם`,ids:dup.map(o=>o.id)});else good.push('אין חפיפה עם חודשים קודמים')}
   const noSec=[...new Set(quantities().filter(r=>!r.section&&r.kind!=='riser').map(r=>r.desc))];if(lib().pipes.some(p=>p.section)&&noSec.length)list.push({text:`${noSec.length} שורות בכתב הכמויות בלי סעיף`,ids:[]});
   const m=d.objects.filter(o=>o.t==='pipe'&&o.len!=null).length;if(m)good.push(`${m} צינורות באורך שמדדת`);
@@ -3854,7 +3884,7 @@ function sheetSVG(d,P,opt={}){const LBONLY=!!opt.labelsOnly;
     if(!LBONLY)g+=geoSheet(OBJ,X,Y,s,N);
     if(!LBONLY)for(const o of OBJ)if(o.t==='pipe'){const t=L.pipes.find(p=>p.id===o.typeId);g+=`<polyline points="${o.pts.map(p=>X(p[0]).toFixed(2)+','+Y(p[1]).toFixed(2)).join(' ')}" fill="none" stroke="${t?t.color:'#94A3B8'}" stroke-width="${psLine(t)}" stroke-linecap="round" stroke-linejoin="round"/>`}
     // labels with collision avoidance (paper mm)
-    const placed=[];const fits=(x0,y0,x1,y1)=>{if(x0<area.x0||x1>area.x1||y0<area.y0||y1>area.y1)return false;if(placed.some(r=>!(x1<r[0]||x0>r[2]||y1<r[1]||y0>r[3])))return false;placed.push([x0,y0,x1,y1]);return true};
+    const placed=boxSet(Math.max(4,(area.x1-area.x0)/60));const fits=(x0,y0,x1,y1)=>{if(x0<area.x0||x1>area.x1||y0<area.y0||y1>area.y1)return false;if(placed.hits(x0,y0,x1,y1))return false;placed.push([x0,y0,x1,y1]);return true};
     for(const o of OBJ)if(o.t==='item'){const x=X(o.x),y=Y(o.y);const it=L.items.find(i=>i.id===o.itemId);const sz=it&&itemShape(it)?(itemSizeM(it)||[1,1]):null;let hw=1.8,hh=1.8;if(sz){const q=itemDisp(o,it,N);hw=sz[0]*q.k*1000/N/2;hh=sz[1]*q.k*1000/N/2}placed.push([x-hw,y-hh,x+hw,y+hh])}
     const fs=PS().lab;
     const CH=pipeChains(OBJ,L);const labs=OBJ.filter(o=>o.t==='pipe'&&CH.rep(o)===o).sort((a,b)=>CH.len(b)-CH.len(a));
@@ -3958,11 +3988,15 @@ async function openSheet(){
   el.onclick=onSheetClick;el.onchange=onSheetChange;renderSheet();
 }
 async function renderSheet(){const d=S.drawing;const urls={};for(const o of d.objects)if(o.t==='photo'&&o.blob){const b=await DB.blobGet(o.blob);if(b)urls[o.id]=URL.createObjectURL(b)}
-  const l0=sheetSVG(d,S.project,{page:SH.page}).lay;const planImg=SH.page===0&&l0&&!(d.ctx&&d.ctx.style==='clean')?await planCrop(l0,IS_MOB?70:100):null;
+  const l0=sheetSVG(d,S.project,{page:SH.page}).lay;let planImg=null;if(SH.page===0&&l0&&!(d.ctx&&d.ctx.style==='clean')){
+    /* the page shows at once; a heavy plan behind it is drawn meanwhile and joins it when ready (was seconds of white screen) */
+    const gen=SH.gen=(SH.gen||0)+1;const pr=planCrop(l0,IS_MOB?70:100,{live:true}).catch(e=>{console.warn(e);return null});
+    planImg=await Promise.race([pr,sleep(150).then(()=>undefined)]);
+    if(planImg===undefined){planImg=null;SH.planWait=true;pr.then(im=>{SH.planWait=false;if(im&&SH.gen===gen&&$('#shView'))renderSheet();else if($('#shBg'))$('#shBg').remove()})}else SH.planWait=false}
   const r=sheetSVG(d,S.project,{page:SH.page,photoUrls:urls,planImg});if(SHEET_LAB_NEW){SHEET_LAB_NEW=false;scheduleSave()}const v=$('#shView');if(!v)return;const lay=r.lay;
   const W=v.clientWidth-56,H=v.clientHeight-56;const k=SH.real?96/25.4:Math.min(W/lay.pw,H/lay.ph,4);v.style.overflow=SH.real?'auto':'';
   v.innerHTML=`<div class="paper" style="width:${lay.pw*k}px;height:${lay.ph*k}px">${r.svg.replace(/width="[\d.]+mm" height="[\d.]+mm"/,`width="${lay.pw*k}" height="${lay.ph*k}"`)}</div>`;
-  SH.k=k;bindSheetLabels(v.querySelector('svg'),k);
+  SH.k=k;bindSheetLabels(v.querySelector('svg'),k);if(SH.planWait){const n=document.createElement('div');n.id='shBg';n.className='shbg';n.setAttribute('role','status');n.textContent='מצייר את התוכנית ברקע…';v.appendChild(n)}
   $('#shInfo').textContent=`${lay.pk} · 1:${lay.N} · ${lay.pages} ${lay.pages>1?'גיליונות':'גיליון'}${lay.fit?'':' · לא נכנס – בחר דף גדול יותר'}`;
   const big=lay.N>Math.max(250,(d.plan&&d.plan.N)||0)*1.6;
   const over=lay.pages>1&&(quantities(d).length>0);const warn=!lay.fit?`<div class="chk w" style="margin:0"><b>השרטוט לא נכנס בדף ${lay.pk} בקנה מידה קריא</b><button data-paper="${lay.pk==='A3'?'A2':lay.pk==='A2'?'A1':'A0'}">● להגדיל דף</button><button data-orient="${lay.orient==='portrait'?'landscape':'portrait'}">● להפוך כיוון</button></div>`:over?`<div class="chk" style="margin:0"><b>חלק מכתב הכמויות ממשיך בגיליון 2</b><button data-paper="${lay.pk==='A4'?'A3':lay.pk==='A3'?'A2':'A1'}">● להגדיל דף כדי שהכול ייכנס בגיליון אחד</button></div>`:'';
@@ -4015,7 +4049,7 @@ async function exportPDF(toDrive){
     const inch=(lay.pw/25.4)*(lay.ph/25.4);const dpi=Math.min(220,Math.sqrt(MAX_CANVAS*.85/inch));const wpx=Math.round(lay.pw/25.4*dpi),hpx=Math.round(lay.ph/25.4*dpi);
     const doc=new jsPDF({orientation:lay.pw>lay.ph?'landscape':'portrait',unit:'mm',format:[lay.pw,lay.ph],compress:true});
     for(let p=0;p<lay.pages;p++){pg.set((p+.3)/lay.pages,`מצייר גיליון ${p+1}`);const planImg=p===0&&!(d.ctx&&d.ctx.style==='clean')?await planCrop(lay,Math.min(200,dpi)):null;const r=sheetSVG(d,S.project,{page:p,photoUrls:urls,fontCss:FONT_CSS,planImg});const c=await svgToCanvas(r.svg,wpx,hpx);
-      if(p)doc.addPage([lay.pw,lay.ph],lay.pw>lay.ph?'landscape':'portrait');doc.addImage(c.toDataURL('image/png'),'PNG',0,0,lay.pw,lay.ph,undefined,'FAST')}
+      if(p)doc.addPage([lay.pw,lay.ph],lay.pw>lay.ph?'landscape':'portrait');doc.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,lay.pw,lay.ph);   /* JPEG goes into the PDF as is; a big PNG was re-decoded and re-packed in JavaScript (minutes on a phone) */c.width=c.height=0;await new Promise(r=>setTimeout(r,30))}planCropCache.clear();
     doc.setProperties({title:`${S.project.name} – ${d.name}`,creator:'FALILO DRAWING'});
     const blob=doc.output('blob');pg.close();await deliverFile(`${safeName(S.project.name)} - ${safeName(d.name)} - סקיצה.pdf`,blob,{to:{device:true,drive:!!toDrive}});toast('ה-PDF נשמר')}
   catch(e){pg.close();console.error(e);toast('יצירת PDF נכשלה: '+e.message,6000)}}
@@ -4100,7 +4134,7 @@ function qtySVG(d,P,rows,page,pages,fontCss){const pw=210,ph=297,m=14,ink='#0B1F
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${pw} ${ph}" width="${pw}mm" height="${ph}mm" style="direction:ltr">${fontCss?`<style>${fontCss}</style>`:''}<rect width="${pw}" height="${ph}" fill="#fff"/>${g}</svg>`}
 async function exportQtyPDF(){const d=S.drawing,P=S.project;const q=quantities(d);if(!q.length){toast('אין כמויות עדיין');return}const pg=progress('מכין כתב כמויות',['']);
   try{const {jsPDF}=await getLib('jspdf');const per=26;const pages=Math.ceil(q.length/per);const doc=new jsPDF({unit:'mm',format:'a4',compress:true});const dpi=200,wpx=Math.round(210/25.4*dpi),hpx=Math.round(297/25.4*dpi);
-    for(let p=0;p<pages;p++){const c=await svgToCanvas(qtySVG(d,P,q.slice(p*per,(p+1)*per),p,pages,FONT_CSS),wpx,hpx);if(p)doc.addPage('a4','portrait');doc.addImage(c.toDataURL('image/png'),'PNG',0,0,210,297,undefined,'FAST')}
+    for(let p=0;p<pages;p++){const c=await svgToCanvas(qtySVG(d,P,q.slice(p*per,(p+1)*per),p,pages,FONT_CSS),wpx,hpx);if(p)doc.addPage('a4','portrait');doc.addImage(c.toDataURL('image/jpeg',.95),'JPEG',0,0,210,297)}
     pg.close();await deliverFile(`כתב כמויות ${safeName(P.name)} - ${safeName(d.name)}.pdf`,doc.output('blob'));toast('כתב הכמויות נשמר')}catch(e){pg.close();toast('נכשל: '+e.message)}}
 
 /* ---------- the plan itself, cropped to the sheet area, in the same scale (gray, without the marker marks) ---------- */
@@ -4124,7 +4158,7 @@ function cadPaper(x,cad,o){const {wx0,wy0,kM,px,s,W,H}=o;const k=kM*s*px;   // p
     const b=[Math.min(...cs.map(q=>q[0])),Math.min(...cs.map(q=>q[1])),Math.max(...cs.map(q=>q[0])),Math.max(...cs.map(q=>q[1]))];if(hit(b))continue;placed.push(b);
     x.save();x.translate(cx,cy);x.rotate(r);x.fillStyle=t.col&&!/^#?f{3,6}$/i.test(t.col)?t.col:'#222';x.textAlign='left';x.direction='ltr';
     lines.forEach((l,i)=>x.fillText(l,dx,dy+fs*.8+i*fs*1.45));x.restore()}}
-async function planCrop(lay,dpi){const d=S.drawing;if(!d.plan||!SH.showCtx)return null;
+async function planCrop(lay,dpi,o={}){const d=S.drawing;if(!d.plan||!SH.showCtx)return null;
   if(!PL.page&&!PL.img){try{await openPlanRuntime(d.plan)}catch(e){return null}}
   const {area,N,bb}=lay;const s=1000/N,cx=(bb.x0+bb.x1)/2,cy=(bb.y0+bb.y1)/2,acx=(area.x0+area.x1)/2,acy=(area.y0+area.y1)/2;
   const kM=planK(d.plan);let wx0=cx+(area.x0-acx)/s,wx1=cx+(area.x1-acx)/s,wy0=cy+(area.y0-acy)/s,wy1=cy+(area.y1-acy)/s;
@@ -4132,9 +4166,9 @@ async function planCrop(lay,dpi){const d=S.drawing;if(!d.plan||!SH.showCtx)retur
   const M=6;wx0=Math.max(wx0,bb.x0-M);wy0=Math.max(wy0,bb.y0-M);wx1=Math.min(wx1,bb.x1+M);wy1=Math.min(wy1,bb.y1+M);
   wx0=Math.max(wx0,0);wy0=Math.max(wy0,0);wx1=Math.min(wx1,d.plan.w*kM);wy1=Math.min(wy1,d.plan.h*kM);if(wx1<=wx0||wy1<=wy0)return null;
   const mmW=(wx1-wx0)*s,mmH=(wy1-wy0)*s;let px=dpi/25.4;if(mmW*mmH*px*px>MAX_CANVAS*.8)px=Math.sqrt(MAX_CANVAS*.8/(mmW*mmH));
-  const W=Math.max(1,Math.round(mmW*px)),H=Math.max(1,Math.round(mmH*px));const key=[d.plan.blob,N,wx0.toFixed(2),wy0.toFixed(2),W,H].join('|');if(planCropCache.has(key))return planCropCache.get(key);
+  const W=Math.max(1,Math.round(mmW*px)),H=Math.max(1,Math.round(mmH*px));const key=[d.plan.blob,N,wx0.toFixed(2),wy0.toFixed(2),W,H,o.live?'L':'D'].join('|');if(planCropCache.has(key))return planCropCache.get(key);
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
-  const cad=d.plan.cad&&await DB.blobGet(d.plan.cad);
+  const cad=d.plan.cad&&(CADV.c?{segs:1}:await DB.blobGet(d.plan.cad));   // the lines are already in memory: no need to read the whole file again
   if(cad){try{await document.fonts.load('500 20px Heebo')}catch(_){}}
   if(cad&&(cad.segs||cad.tiles)&&CADV.c&&d.plan.cad){const sc=kM*s*px;if(PL.pimg)x.drawImage(PL.pimg,-wx0*s*px,-wy0*s*px,PL.vp.width*sc,PL.vp.height*sc);const tf={sc,ox:-wx0*s*px,oy:-wy0*s*px},wn=[wx0/kM,wy0/kM,(wx0+W/(s*px))/kM,(wy0+H/(s*px))/kM],op={lw:Math.max(1,CAD_LINE*px),mmPx:px,collide:true,fontPx:t=>Math.min(CAD_TXT_MAX,Math.max(CAD_TXT_MIN,t.h*kM*s))*px};if(CADV.tm)await cadTileDrawRegion(x,tf,wn,op);else cadDraw(x,tf,wn,op)}
   else if(cad&&cad.segs)cadPaper(x,cad,{wx0,wy0,kM,px,s,W,H});
@@ -4144,7 +4178,11 @@ async function planCrop(lay,dpi){const d=S.drawing;if(!d.plan||!SH.showCtx)retur
   // gray and light, so the pipes stand out but every line of the plan stays exact (a DWG stays dark and clear)
   const GF=d.plan.cad?Math.max(.62,Math.min(1,(d.bgAlpha??1))*.92):.62;
   if(!d.plan.cad){const id=x.getImageData(0,0,W,H),a=id.data;for(let i=0;i<a.length;i+=4){const g=.3*a[i]+.59*a[i+1]+.11*a[i+2];const v=255-(255-g)*GF;a[i]=a[i+1]=a[i+2]=v}x.putImageData(id,0,0)}   /* DWG keeps its own colours, like the original sheet */
-  const out={url:c.toDataURL('image/png'),wx0,wy0,wx1,wy1};if(planCropCache.size>6)planCropCache.clear();planCropCache.set(key,out);return out}
+  /* on screen: an encoded file off the main thread and a short blob address (a data-URL of a big plan froze the phone and doubled its memory);
+     for export the image must sit inside the SVG itself, so it stays a data-URL there */
+  let url;if(o.live&&c.toBlob){const b=await new Promise(r=>{try{c.toBlob(r,'image/jpeg',.9)}catch(e){r(null)}});   /* preview only: JPEG encodes several times faster than PNG (Safari encodes on the main thread) */url=b?URL.createObjectURL(b):c.toDataURL('image/jpeg',.9)}else url=c.toDataURL('image/jpeg',.93);
+  c.width=c.height=0;const out={url,wx0,wy0,wx1,wy1};
+  if(planCropCache.size>(o.live?4:1)){for(const v of planCropCache.values())if(v.url.startsWith('blob:'))try{URL.revokeObjectURL(v.url)}catch(e){}planCropCache.clear()}planCropCache.set(key,out);return out}
 
 /* bottom band: title (right) · quantities (middle) · legend (left) */
 /* real text width in the printed font (mm at font-size fs) */
@@ -4251,8 +4289,12 @@ function pipeChains(OBJ,L){const pipes=OBJ.filter(o=>o.t==='pipe'&&o.pts&&o.pts.
   const atMh=E=>mh.some(m=>Math.hypot(E[0]-m.x,E[1]-m.y)<m.r);const tol=.3;
   const near=(E,q)=>{for(let i=1;i<q.pts.length;i++){const pr=projSeg(E,q.pts[i-1],q.pts[i]);if(Math.hypot(E[0]-pr[0],E[1]-pr[1])<tol)return true}return false};
   const bb=pipes.map(p=>bboxOf(p.pts));
-  for(let i=0;i<pipes.length;i++)for(let j=i+1;j<pipes.length;j++){const a=pipes[i],b=pipes[j];if((a.typeId||null)!==(b.typeId||null))continue;const A=bb[i],B=bb[j];if(A.x0>B.x1+tol||B.x0>A.x1+tol||A.y0>B.y1+tol||B.y0>A.y1+tol)continue;
-    const hit=[a.pts[0],a.pts[a.pts.length-1]].some(E=>!atMh(E)&&near(E,b))||[b.pts[0],b.pts[b.pts.length-1]].some(E=>!atMh(E)&&near(E,a));if(hit)par.set(find(a),find(b))}
+  // neighbours from a grid of the boxes (was every pipe against every pipe: seconds on big drawings)
+  const CS=Math.max(2,tol*4),GR=new Map(),cells=A=>{const o=[];const x0=Math.floor((A.x0-tol)/CS),x1=Math.floor((A.x1+tol)/CS),y0=Math.floor((A.y0-tol)/CS),y1=Math.floor((A.y1+tol)/CS);if((x1-x0+1)*(y1-y0+1)>2500)return ['L'];for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)o.push(x+','+y);return o};
+  const CL=bb.map(cells);CL.forEach((c,i)=>{for(const k of c)(GR.get(k)||GR.set(k,[]).get(k)).push(i)});const big=GR.get('L')||[];const stamp=new Int32Array(pipes.length).fill(-1);
+  for(let i=0;i<pipes.length;i++){const cand=[];const add=j=>{if(j>i&&stamp[j]!==i){stamp[j]=i;cand.push(j)}};if(CL[i][0]==='L')for(let j=i+1;j<pipes.length;j++)add(j);else{for(const k of CL[i])for(const j of GR.get(k))add(j);for(const j of big)add(j)}
+   for(const j of cand){const a=pipes[i],b=pipes[j];if((a.typeId||null)!==(b.typeId||null))continue;const A=bb[i],B=bb[j];if(A.x0>B.x1+tol||B.x0>A.x1+tol||A.y0>B.y1+tol||B.y0>A.y1+tol)continue;
+    const hit=[a.pts[0],a.pts[a.pts.length-1]].some(E=>!atMh(E)&&near(E,b))||[b.pts[0],b.pts[b.pts.length-1]].some(E=>!atMh(E)&&near(E,a));if(hit)par.set(find(a),find(b))}}
   const G=new Map();for(const p of pipes){const r=find(p);if(!G.has(r))G.set(r,[]);G.get(r).push(p)}
   const info=new Map();for(const g of G.values()){const tot=g.reduce((s,p)=>s+pipeLen(p),0);const rep=g.slice().sort((a,b)=>pipeLen(b)-pipeLen(a))[0];const sl=[...new Set(g.map(p=>p.slope||''))];const v={rep,len:tot,slope:sl.length===1?sl[0]:''};for(const p of g)info.set(p,v)}
   return {rep:o=>(info.get(o)||{rep:o}).rep,len:o=>(info.get(o)||{len:pipeLen(o)}).len,slope:o=>(info.get(o)||{slope:o.slope}).slope}}
@@ -6198,7 +6240,9 @@ async function cadTileOverview(x,tf,job){const tm=CADV.tm,c=CADV.c;for(const e o
 /* a region of a tiled drawing, for printing and submission: the tiles that touch it, one at a time */
 async function cadTileDrawRegion(x,tf,win,opt){const tm=CADV.tm,c=CADV.c;if(!tm||!c)return;for(const e of tm.T.list){const b=e.bb;if(b[2]<win[0]||b[0]>win[2]||b[3]<win[1]||b[1]>win[3])continue;
     const p=tm.cache.get(e.t)||await DB.blobGet(tm.ck+':t'+e.t);if(!p||!p.gid)continue;const a=cadTileAdj(p);const keepC=CADV.c,keepD=CADV.del;
-    CADV.c={...c,segs:p.segs,lix:a.lix,cix:p.cix,wid:p.wid,fills:[]};CADV.del=a.del;try{cadDraw(x,tf,null,{...opt,texts:false,noFills:true})}finally{CADV.c=keepC;CADV.del=keepD}await sleep(0)}
+    const n=p.segs.length/4,STEP=IS_MOB?40000:120000;
+    /* a tile in slices, with a breath between them: one big tile used to hold the phone for a second */
+    for(let j=0;j<n;j+=STEP){CADV.c={...c,segs:p.segs,lix:a.lix,cix:p.cix,wid:p.wid,fills:[]};CADV.del=a.del;try{cadDraw(x,tf,null,{...opt,texts:false,noFills:true,from:j,to:j+STEP,clip:win})}finally{CADV.c=keepC;CADV.del=keepD}await sleep(0)}}
   cadDraw(x,tf,null,{...opt,from:0,to:0})}
 /* grid index over the lines in memory (for clicks, snaps and the sharp drawing) */
 async function cadIndex(c){const P=c.segs,n=P.length/4;let x1=0,y1=0;for(let j=0;j<P.length;j+=2){if(P[j]>x1)x1=P[j];if(P[j+1]>y1)y1=P[j+1]}
@@ -6239,12 +6283,12 @@ function cadDraw(x,tf,win,opt={}){const c=CADV.c;if(!c)return;const P=c.segs,ci=
   const strokeG=(k,p)=>{const [col,dash,wv]=k.split('|');x.lineWidth=Math.max(opt.lw||1,+wv||0);x.strokeStyle=/^#?f{3,6}$/i.test(col)?'#888':col;const da=dash&&GEO_DASH[dash]&&GEO_DASH[dash][1];x.setLineDash(da?da.map(v=>v*(opt.mmPx||4)):[]);x.stroke(p.p)};
   /* stroke in chunks: a single path with millions of lines uses a lot of memory */
   const put=j=>{if(del&&del[j])return;const k=keyOf(j);if(!k)return;let p=groups.get(k);if(!p){p={p:new Path2D(),n:0};groups.set(k,p)}p.p.moveTo(P[j*4]*sc+ox,P[j*4+1]*sc+oy);p.p.lineTo(P[j*4+2]*sc+ox,P[j*4+3]*sc+oy);if(++p.n>40000){strokeG(k,p);p.p=new Path2D();p.n=0}};
-  if(!win){const n=P.length/4,j1=Math.min(n,opt.to!=null?opt.to:n);for(let j=opt.from||0;j<j1;j++)put(j)}
+  if(!win){const n=P.length/4,j1=Math.min(n,opt.to!=null?opt.to:n);const C=opt.clip;if(C){for(let j=opt.from||0;j<j1;j++){const xa=P[j*4],ya=P[j*4+1],xb=P[j*4+2],yb=P[j*4+3];if((xa<C[0]&&xb<C[0])||(xa>C[2]&&xb>C[2])||(ya<C[1]&&yb<C[1])||(ya>C[3]&&yb>C[3]))continue;put(j)}}else for(let j=opt.from||0;j<j1;j++)put(j)}
   else{const {cs,GW,GH,cnt,idx}=CADV;const a0=Math.max(0,Math.floor(win[0]/cs)),a1=Math.min(GW-1,Math.floor(win[2]/cs)),b0=Math.max(0,Math.floor(win[1]/cs)),b1=Math.min(GH-1,Math.floor(win[3]/cs));
     const seen=new Set();for(let b=b0;b<=b1;b++)for(let a=a0;a<=a1;a++){const cc=a+b*GW;for(let t=cnt[cc];t<cnt[cc+1];t++){const j=idx[t];if(seen.has(j))continue;seen.add(j);put(j)}}
     for(const j of CADV.long)put(j)}
   for(const [k,p] of groups)if(p.n)strokeG(k,p);x.setLineDash([]);
-  if(opt.texts!==false){const T=c.texts||[];const dT=new Set(cadState().delT||[]);const ed=cadState().txt||{};const placed=[];const hit=b=>placed.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]);
+  if(opt.texts!==false){const T=c.texts||[];const dT=new Set(cadState().delT||[]);const ed=cadState().txt||{};const placed=typeof boxSet==='function'?boxSet(64):[];const hit=b=>placed.hits?placed.hits(b[0]+.01,b[1]+.01,b[2]-.01,b[3]-.01):placed.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]);
     const ord=opt.collide?T.map((t,i)=>i).sort((a,b)=>T[b].h-T[a].h):T.map((t,i)=>i);x.textBaseline='alphabetic';
     for(const i of ord){const t=T[i];if(dT.has(i)||cadHidden(CADV.tli[i]))continue;const s=ed[i]!=null?ed[i]:t.s;if(!s||!String(s).trim())continue;const cx=t.x*sc+ox,cy=t.y*sc+oy;
       if(win&&(t.x<win[0]-50||t.x>win[2]+50||t.y<win[1]-50||t.y>win[3]+50))continue;const fs=opt.fontPx?opt.fontPx(t):t.h*sc*1.4;/* CAD height = capital height; a font's em is ~1.4× that */if(fs<1.6)continue;
