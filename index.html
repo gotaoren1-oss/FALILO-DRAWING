@@ -1260,7 +1260,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='31.12.2026-r7';
+const BUILD='31.12.2026-r8';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -5525,9 +5525,23 @@ async function finishCalib(a,b){const cur=D(a,b);const U=curU();const v=await pr
   else{pushUndo();rescaleAll(f);changed()}}
 
 /* ---------- library editing ---------- */
+/* the pipe-type list offered when defining pipes: real types (material + diameter) first, sorted; names taken from file layers only when they are already used in this drawing;
+   then "new type" (free text) and "edit a type" */
+const diaN=d=>{const s=String(d||'');const m=s.match(/(\d+(?:\.\d+)?)\s*(?:\/\s*(\d+))?\s*"/);if(m)return (m[2]?+m[1]/+m[2]:+m[1])*25.4;const n=parseFloat(s.replace(/[^\d.]/g,''));return isNaN(n)?1e9:n};
+function pipeTypeOptions(first,extra){const L=lib();const used=new Set(objs().map(o=>o.typeId).filter(Boolean));const real=L.pipes.filter(p=>p.mat&&p.dia);const other=L.pipes.filter(p=>!(p.mat&&p.dia)&&used.has(p.id));
+  real.sort((x,y)=>String(x.mat).localeCompare(String(y.mat))||diaN(x.dia)-diaN(y.dia));const lab=p=>esc((p.mat?p.mat+' ':'')+(p.dia?diaTxt(p.dia):p.name));
+  return `<option value="">${first||'להגדיר כצינור…'}</option>${real.length?`<optgroup label="סוגי צינור">${real.map(p=>`<option value="${p.id}">${lab(p)}</option>`).join('')}</optgroup>`:''}${other.length?`<optgroup label="מהקובץ (בשימוש בשרטוט)">${other.map(p=>`<option value="${p.id}">${lab(p)}</option>`).join('')}</optgroup>`:''}<optgroup label="עוד">${extra||''}<option value="_new">＋ סוג חדש – לכתוב בעצמי…</option><option value="_edit">✎ עריכת סוג קיים…</option></optgroup>`}
+/* turns the two special choices into a real type id (or null when cancelled) */
+async function pipeTypePick(v){if(v==='_new'){const t=await typeModal(null);return t?t.id:null}
+  if(v==='_edit'){const L=lib();const list=L.pipes.filter(p=>(p.mat&&p.dia)||objs().some(o=>o.typeId===p.id)).sort((x,y)=>String(x.mat).localeCompare(String(y.mat))||diaN(x.dia)-diaN(y.dia));
+    const id=await new Promise(res=>{const m=modal(`<div class="mh"><div><h2>איזה סוג לערוך?</h2><p>שינוי שם, קוטר, סעיף או צבע – מתעדכן בכל הצינורות מהסוג הזה</p></div></div><div class="mb"><div class="opts">${list.map(p=>`<button class="opt" data-ed="${p.id}" style="justify-content:flex-start;gap:10px;min-height:48px"><span style="width:22px;height:6px;border-radius:3px;background:${p.color}"></span><b>${esc((p.mat?p.mat+' ':'')+(p.dia?diaTxt(p.dia):p.name))}</b>${p.section?`<small class="mono" style="color:var(--muted)">${esc(p.section)}</small>`:''}</button>`).join('')||'<p>אין עדיין סוגים</p>'}</div></div><div class="mf"><button class="btn" data-x>סגירה</button></div>`);
+      m.onclick=e=>{const b=e.target.closest('[data-ed]');if(b){closeModal(m);res(b.dataset.ed)}if(e.target.closest('[data-x]')){closeModal(m);res(null)}};m.addEventListener('closed',()=>res(null))});
+    if(!id)return null;const t=await typeModal(pipeT(id));return null}
+  return v||null}
+
 function typeModal(t,init={}){return new Promise(res=>{const isNew=!t;const v=t?clone(t):{id:uid(),mat:'',dia:'',name:'',color:init.color||PALETTE[lib().pipes.length%PALETTE.length],w:2.6,section:'',desc:''};
   const m=modal(`<div class="mh"><h2>${isNew?'סוג צינור חדש':'סוג צינור'}</h2></div><div class="mb"><div class="opts">
-    <label class="fl">חומר<input class="f" id="tm" list="matl" value="${esc(v.mat)}" placeholder="PEX / HDPE / PVC…"><datalist id="matl">${MATS.map(m=>`<option>${m[0]}`).join('')}</datalist></label>
+    <label class="fl">סוג / חומר (אפשר לכתוב כל דבר)<input class="f" id="tm" list="matl" value="${esc(v.mat)}" placeholder="PEX / HDPE / PVC / צינור ניקוז…"><datalist id="matl">${MATS.map(m=>`<option>${m[0]}`).join('')}</datalist></label>
     <label class="fl">קוטר<input class="f" id="td" value="${esc(v.dia)}" placeholder='110 / 6" / 8/4"'></label>
     <label class="fl">סעיף בכתב הכמויות<input class="f" id="ts" dir="ltr" value="${esc(v.section)}" placeholder="57.032.005"></label>
     <label class="fl">תיאור בכתב הכמויות (לא חובה)<input class="f" id="tq" value="${esc(v.desc)}" placeholder="צינור PEX 110 כולל ספחים"></label>
@@ -6316,7 +6330,7 @@ const CADNAME=()=>S.drawing&&S.drawing.plan&&S.drawing.plan.pdfLive?'PDF':'DWG';
 function cadMultiCard(){const host=$('#cardHost');const s=CADSEL;if(!host||!s)return;const onlyF=!s.s.length;const c=CADV.c;const lays=new Map();for(const j of s.s){const L=c.lix[j];lays.set(L,(lays.get(L)||0)+1)}
   host.innerHTML=`<div class="card selbar" style="top:12px;right:50%;transform:translateX(50%);width:auto;max-width:94%;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between;gap:10px"><b style="font-size:15px">נבחרו מהתוכנית: ${s.s.length} קווים${s.t.length?' · '+s.t.length+' טקסטים':''}${s.f&&s.f.length?' · '+s.f.length+' מילויים ואותיות':''}</b><button class="btn sm icon" data-cm="x" aria-label="ביטול בחירה">${ic('close')}</button></div>
     <div style="font-size:13px;color:var(--muted)">שכבות ה-${CADNAME()}: ${[...lays].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([L,n])=>`<span dir="ltr">${esc((c.names||[])[L]||'')}</span> (${n})`).join(' · ')}</div>
-    <div class="row" style="flex-wrap:wrap;gap:8px">${onlyF?'':`<select class="f" id="cmPipe" style="width:auto;min-height:38px"><option value="">להגדיר כצינור…</option>${lib().pipes.map(p=>`<option value="${p.id}">${esc((p.mat?p.mat+' ':'')+(p.dia?diaTxt(p.dia):p.name))}</option>`).join('')}</select>`}
+    <div class="row" style="flex-wrap:wrap;gap:8px">${onlyF?'':`<select class="f" id="cmPipe" style="width:auto;min-height:38px">${pipeTypeOptions()}</select>`}
       <select class="f" id="cmItem" style="width:auto;min-height:38px"><option value="">להגדיר כאביזר / שוחה…</option>${lib().items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select>${onlyF?'':`<button class="btn sm" data-cm="lines">${ic('pen')}להפוך לקווים שלנו</button><button class="btn sm" data-cm="walls">קירות</button><select class="f" id="cmUl" style="width:auto;min-height:38px"><option value="">לשכבה שלי…</option>${ulList().map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('')}<option value="+">+ שכבה חדשה…</option></select>`}<button class="btn sm" data-cm="lib">${ic('plus')}שמירה לספרייה</button><button class="btn sm danger" data-cm="del">${ic('trash')}מחיקה</button>${typeof plHasPicture==='function'&&plHasPicture()&&CADBOX?`<button class="btn sm" data-a="rtbox">לחפש צנרת בתמונה באזור</button><button class="btn sm danger" data-a="maskbox">למחוק גם את התמונה באזור</button>`:''}</div>
     <div style="font-size:12px;color:var(--muted)">מה שמגדירים כאן הופך לפריטים שלנו (נספרים בכתב הכמויות) ונכנס לשכבה שבוחרים – בנפרד משכבות מהתוכנית.</div></div>`}
 /* DWG lines → one item (manhole, drain, fixture…) at the middle of what was picked; the lines leave the plan */
@@ -6334,7 +6348,7 @@ async function cadMultiApply(kind,arg){const s=CADSEL;if(!s)return;const c=CADV.
   cadMergeDel(s.s);if(s.t.length){const d=S.drawing;d.cad=d.cad||{};d.cad.delT=[...new Set([...(d.cad.delT||[]),...s.t])]}
   objs().push(...made);changed();scheduleSave();CADSEL=null;$('#cardHost').innerHTML='';S.sel=new Set(made.map(o=>o.id));cardFor=null;renderStage();renderCard();
   toast(kind==='pipe'?`${made.length} צינורות נוספו לכתב הכמויות`:`${made.length} פריטים הועברו אלינו${ul?' – לשכבה '+((ulList().find(l=>l.id===ul)||{}).name||''):''}`)}
-document.addEventListener('change',async e=>{if(!CADSEL)return;if(e.target.id==='cmPipe'&&e.target.value)cadMultiApply('pipe',e.target.value);
+document.addEventListener('change',async e=>{if(!CADSEL)return;if(e.target.id==='cmPipe'&&e.target.value){const el=e.target,v=el.value;if(v[0]==='_'){el.value='';const id=await pipeTypePick(v);if(id)cadMultiApply('pipe',id);else if(CADSEL)cadMultiCard()}else cadMultiApply('pipe',v)}
   if(e.target.id==='cmUl'&&e.target.value){let v=e.target.value;if(v==='+'){const l=await ulNew();if(!l)return;v=l.id}cadMultiApply('ul',v)}});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-cm]');if(!b||!CADSEL)return;const k=b.dataset.cm;if(k==='x'){CADSEL=null;$('#cardHost').innerHTML='';renderStage();return}
   if(k==='lines')cadMultiApply('lines');if(k==='walls')cadMultiApply('walls');
@@ -6508,7 +6522,7 @@ async function rasterBox(rw){if(!plHasPicture())return false;const kM=planK(S.dr
   if(!groups.length)return false;RTR={groups,box:1};CADBOX=rw;rasterCard();renderStage();return true}
 const D2=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 function rasterCard(){const host=$('#cardHost');if(!host||!RTR)return;const G=RTR.groups||[{col:RTR.col,lines:RTR.lines,len:RTR.lines.reduce((s,pl)=>s+pl.slice(1).reduce((a,q,i)=>a+D2(pl[i],q),0),0)}];RTR.groups=G;const SY=RTR.syms||[];
-  const opt=`<option value="">להגדיר כצינור…</option>${lib().pipes.map(p=>`<option value="${p.id}">${esc((p.mat?p.mat+' ':'')+(p.dia?diaTxt(p.dia):p.name))}</option>`).join('')}<option value="_lines">קווים שלנו (לא נספרים)</option>`;
+  const opt=pipeTypeOptions('',`<option value="_lines">קווים שלנו (לא נספרים)</option>`);
   const iopt=`<option value="">מה הסמל?…</option>${lib().items.filter(i=>!i.riser).map(i=>`<option value="${i.id}">${esc(itemFull(i))}</option>`).join('')}<option value="_skip">להתעלם</option>`;
   host.innerHTML=`<div class="card selbar" style="top:12px;right:50%;transform:translateX(50%);width:auto;max-width:94%;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between;gap:10px"><b style="font-size:15px">נמצא בתמונה של התוכנית</b><button class="btn sm icon" data-rt="x" data-cm="x" aria-label="ביטול">${ic('close')}</button></div>
     <div style="font-size:13px;color:var(--muted)">הצנרת כאן שמורה ב-PDF כתמונה – זוהתה לפי הצבע והרוחב. הצינור נעצר בסמלים; מה שתגדיר יצויר מעליה ויספר.</div>
@@ -6517,7 +6531,7 @@ function rasterCard(){const host=$('#cardHost');if(!host||!RTR)return;const G=RT
     ${RTR.box?'':`<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-a="rtman">רק קטע: לחיצה על התחלה וסוף</button></div>`}</div>`}
 function rasterSVG(){if(!RTR||!RTR.groups)return '';let h='';for(const sy of RTR.syms||[]){const c=toScr(sy.c);const r=Math.max(8,sy.r*S.view.k);h+=`<rect x="${c[0]-r}" y="${c[1]-r}" width="${2*r}" height="${2*r}" rx="4" fill="#0B5FFF" fill-opacity=".18" stroke="#0A3FB0" stroke-width="2" stroke-dasharray="4 3"/>`}for(const g of RTR.groups){const d=g.lines.map(pl=>'M'+pl.map(p=>toScr(p).map(v=>v.toFixed(1)).join(' ')).join('L')).join('');h+=`<path d="${d}" fill="none" stroke="#0B5FFF" stroke-width="7" stroke-opacity=".45" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#0A3FB0" stroke-width="2" stroke-dasharray="6 4"/>`}return h}
 document.addEventListener('click',e=>{if(e.target.closest('[data-rt=x]')){RTR=null;$('#cardHost').innerHTML='';renderStage()}});
-document.addEventListener('change',e=>{const t=e.target.closest('[data-rtg]');if(!t||!RTR||!t.value)return;const g=RTR.groups[+t.dataset.rtg];if(!g)return;const v=t.value;
+document.addEventListener('change',async e=>{const t=e.target.closest('[data-rtg]');if(!t||!RTR||!t.value)return;const g=RTR.groups[+t.dataset.rtg];if(!g)return;let v=t.value;if(v==='_new'||v==='_edit'){t.value='';v=await pipeTypePick(v);if(!v){rasterCard();return}}
   const made=g.lines.map(pl=>v==='_lines'?{id:uid(),t:'line',pts:pl,color:g.col,w:.35,arrows:'none'}:{id:uid(),t:'pipe',typeId:v,pts:pl,ok:true,src:'מתמונת התוכנית'});
   mut(()=>objs().push(...made));RTR.groups.splice(+t.dataset.rtg,1);if(!RTR.groups.length&&!(RTR.syms||[]).length){RTR=null;$('#cardHost').innerHTML='';S.sel=new Set(made.map(o=>o.id));renderCard()}else rasterCard();renderStage();toast(`נוספו ${made.length} ${v==='_lines'?'קווים':'צינורות'} · ${fmtM(g.len)} מ'`)});
 
