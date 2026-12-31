@@ -1260,7 +1260,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='31.12.2026-r6';
+const BUILD='31.12.2026-r7';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -4860,7 +4860,9 @@ function vMeasTxt(a){switch(a.t){case 'len':case 'poly':case 'scale':return vFmt
 
 /* ---------- annotation → primitives (shared by screen and PDF export) ---------- */
 /* px = page units per screen pixel (or per ~0.9pt on paper). Measurements stay thin and readable at any zoom; markups keep the size they were drawn with */
-function vPrims(a,live,px){px=px||1/VW.view.k;const MS=VMEAS.has(a.t)||a.t==='scale'||a.t==='ext';const P=[];const c=a.c||'#E5484D',w=MS?(a.mw||VST.mw)*px:(a.w||vWidth(a.t)),fs=MS?(a.mf||VST.mf)*px:(a.fs||vFs());const poly=(pts,o={})=>P.push({k:'poly',pts,stroke:o.stroke===undefined?c:o.stroke,w:o.w||w,fill:o.fill||null,fop:o.fop||0,sop:o.sop==null?1:o.sop,dash:o.dash||null,closed:!!o.closed,cap:o.cap||'round'});
+function vPrims(a,live,px){px=px||1/VW.view.k;const MS=VMEAS.has(a.t)||a.t==='scale'||a.t==='ext';
+  /* a measurement keeps the size it was drawn at relative to the plan (zoom out → it shrinks with the plan), like a dimension on paper */
+  if(MS){if(!a.mk&&!live&&VW.view&&VW.view.k)a.mk=VW.view.k;if(a.mk)px=1/a.mk}const P=[];const c=a.c||'#E5484D',w=MS?(a.mw||VST.mw)*px:(a.w||vWidth(a.t)),fs=MS?(a.mf||VST.mf)*px:(a.fs||vFs());const poly=(pts,o={})=>P.push({k:'poly',pts,stroke:o.stroke===undefined?c:o.stroke,w:o.w||w,fill:o.fill||null,fop:o.fop||0,sop:o.sop==null?1:o.sop,dash:o.dash||null,closed:!!o.closed,cap:o.cap||'round'});
   const text=(x,y,s,o={})=>P.push({k:'text',x,y,s,size:o.size||fs,color:o.color||c,rot:o.rot||0,al:o.al||'center',bg:o.bg!==false,bl:o.bl||'middle'});
   const circ=(x,y,r,n=28)=>Array.from({length:n},(_,i)=>[x+r*Math.cos(i/n*Math.PI*2),y+r*Math.sin(i/n*Math.PI*2)]);
   const ticks=(p,q)=>{const L=D(p,q)||1;const nx=-(q[1]-p[1])/L*fs*.45,ny=(q[0]-p[0])/L*fs*.45;for(const e of [p,q])poly([[e[0]-nx,e[1]-ny],[e[0]+nx,e[1]+ny]],{w:w*.8})};
@@ -5008,14 +5010,14 @@ function vUp(e){VW.ptr.delete(e.pointerId);if(VW.pinch){if(VW.ptr.size<2)VW.pinc
   if(g.k==='vertex'){VW.redo=[];VW.snap=null;vSaveSoon();vAnnRender();vSide();return}
   if(g.k==='adjust'){VW.snap=null;vAnnRender();vProps();return}
   const t=VW.tmp;if(!t)return;VW.snap=null;
-  if(t.t==='pen'||t.t==='hl'){if(t.pts.length<2){t.pts.push([t.pts[0][0]+.01,t.pts[0][1]])}VW.tmp=null;vMut(()=>vAnns().push(t));return}
+  if(t.t==='pen'||t.t==='hl'){if(t.pts.length<2){t.pts.push([t.pts[0][0]+.01,t.pts[0][1]])}VW.tmp=null;if((VMEAS.has(t.t)||t.t==='scale'||t.t==='ext')&&!t.mk)t.mk=VW.view.k;vMut(()=>vAnns().push(t));return}
   const tiny=D(v2s(t.pts[0]),v2s(t.pts[1]))<8;
   if(tiny&&!t.click){t.click=true;vAnnRender();vHintTxt('נוגעים בנקודה השנייה');return}
   VW.tmp=null;delete t.click;if(tiny){vAnnRender();return}
   if(t.t==='scale'){vCalibrate(t);return}
-  vMut(()=>vAnns().push(t));if(VMEAS.has(t.t)||['line','arrow','rect','ell','cloud'].includes(t.t)){VW.sel=t.id;vAnnRender();vProps()}if(t.t==='len')vHintTxt(vMeasTxt(t)+' · אפשר לגרור את הקצוות לכיוון מדויק')}
+  if((VMEAS.has(t.t)||t.t==='scale'||t.t==='ext')&&!t.mk)t.mk=VW.view.k;vMut(()=>vAnns().push(t));if(VMEAS.has(t.t)||['line','arrow','rect','ell','cloud'].includes(t.t)){VW.sel=t.id;vAnnRender();vProps()}if(t.t==='len')vHintTxt(vMeasTxt(t)+' · אפשר לגרור את הקצוות לכיוון מדויק')}
 function vAnnRenderTmp(){if(VW.raf2)return;VW.raf2=requestAnimationFrame(()=>{VW.raf2=0;vAnnRender()})}
-function vFinishMulti(){const t=VW.tmp;if(!t)return;VW.tmp=null;const need={poly:2,area:3,angle:3,count:1}[t.t]||2;if(t.pts.length>=need){vMut(()=>vAnns().push(t));VW.sel=t.id;vAnnRender()}else vAnnRender();vProps()}
+function vFinishMulti(){const t=VW.tmp;if(!t)return;VW.tmp=null;const need={poly:2,area:3,angle:3,count:1}[t.t]||2;if(t.pts.length>=need){if((VMEAS.has(t.t)||t.t==='scale'||t.t==='ext')&&!t.mk)t.mk=VW.view.k;vMut(()=>vAnns().push(t));VW.sel=t.id;vAnnRender()}else vAnnRender();vProps()}
 function vHintTxt(s){const h=vEl('#vhint');if(h){h.textContent=s;h.classList.add('flash');setTimeout(()=>h.classList.remove('flash'),900)}}
 async function vTextAt(w){const s=await promptModal('הערה על התוכנית','',{ph:'כותבים בעברית או באנגלית'});if(!s)return;const a={id:uid(),t:'text',pts:[w],s,c:VW.color,fs:vFs()*1.15};vMut(()=>vAnns().push(a));VW.sel=a.id;vSetTool('pan');VW.sel=a.id;vAnnRender();vProps()}
 /* magnifier above the finger while placing points */
