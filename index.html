@@ -1263,7 +1263,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='31.12.2026-r9';
+const BUILD='31.12.2026-r10';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -6209,6 +6209,21 @@ function cadToLines(ids){if(!ids||!ids.length)return [];const c=CADV.c,P=c.segs,
   return out}
 /* a line in a plan is often broken by its own label ("CDA", "Ø110") or a symbol: carry on across such a gap when the next piece of the same layer
    lies straight ahead (same direction, within a few metres) – so one click takes the whole run, not just the piece between two labels */
+/* the gap is only a label if nothing else stands in it: a manhole, a fitting or any symbol (a fixture we placed, or a drawn shape of another layer
+   whose edge is a real line, not the small strokes of letters) ends the pipe there */
+function gapBlocked(ax,ay,bx,by){const c=CADV.c,P=c.segs,{cs,GW,cnt,idx}=CADV;const pl=S.drawing.plan,kM=planK(pl);const gl=Math.hypot(bx-ax,by-ay);if(gl<1e-9)return false;
+  const ux=(bx-ax)/gl,uy=(by-ay)/gl,pad=Math.max(gl*.15,.15/kM);
+  /* our own fixtures / manholes */
+  for(const o of objs()){if(o.t!=='item'||o.x==null)continue;const x=o.x/kM-ax,y=o.y/kM-ay;const al=x*ux+y*uy;if(al>-pad&&al<gl+pad&&Math.abs(x*uy-y*ux)<pad*2)return true}
+  const minLen=Math.max(gl*.25,.15/kM);const L=c.lix;
+  const hit=k=>{if(CADV.del[k])return false;const x1=P[k*4],y1=P[k*4+1],x2=P[k*4+2],y2=P[k*4+3];if(Math.hypot(x2-x1,y2-y1)<minLen)return false;
+    const d=(x2-x1)*uy-(y2-y1)*ux;if(Math.abs(d)<1e-12)return false;const t=((ax-x1)*uy-(ay-y1)*ux)/d,s2=((x1-ax)*(y2-y1)-(y1-ay)*(x2-x1))/(-d);
+    return t>=0&&t<=1&&s2>-1e-9&&s2<gl+1e-9};
+  const x0=Math.min(ax,bx),x1=Math.max(ax,bx),y0=Math.min(ay,by),y1=Math.max(ay,by);
+  const a0=Math.max(0,Math.floor(x0/cs)),a1=Math.min(GW-1,Math.floor(x1/cs)),b0=Math.max(0,Math.floor(y0/cs)),b1=Math.min(CADV.GH-1,Math.floor(y1/cs));
+  for(let a=a0;a<=a1;a++)for(let b=b0;b<=b1;b++){const cc=a+b*GW;for(let t=cnt[cc];t<cnt[cc+1];t++)if(hit(idx[t]))return true}
+  for(const k of CADV.long||[])if(hit(k))return true;
+  return false}
 function cadChain(j0){const c=CADV.c,P=c.segs,L=c.lix[j0];const out=new Set([j0]);cadChain0(j0,out);const {cs,GW,cnt,idx}=CADV;const pl=S.drawing&&S.drawing.plan;if(!pl)return [...out];
   const kM=planK(pl),G=2.5/kM,LAT=.08/kM,SIN=Math.sin(4*Math.PI/180),eps=1e-3*Math.max(1,cs);const tried=new Set();
   for(let round=0;round<200;round++){const deg=new Map();const key=(x,y)=>Math.round(x/eps)+','+Math.round(y/eps);
@@ -6220,7 +6235,7 @@ function cadChain(j0){const c=CADV.c,P=c.segs,L=c.lix[j0];const out=new Set([j0]
         const x0=Math.min(ex,ex+dx*G)-LAT,x1=Math.max(ex,ex+dx*G)+LAT,y0=Math.min(ey,ey+dy*G)-LAT,y1=Math.max(ey,ey+dy*G)+LAT;
         const cand=k=>{if(out.has(k)||c.lix[k]!==L||CADV.del[k])return;const kl=Math.hypot(P[k*4+2]-P[k*4],P[k*4+3]-P[k*4+1]);if(kl<1e-9)return;
           const kx=(P[k*4+2]-P[k*4])/kl,ky=(P[k*4+3]-P[k*4+1])/kl;if(Math.abs(kx*dy-ky*dx)>SIN)return;
-          for(const f of [0,2]){const vx=P[k*4+f]-ex,vy=P[k*4+f+1]-ey;const al=vx*dx+vy*dy;if(al<=eps||al>G)continue;if(Math.abs(vx*dy-vy*dx)>LAT)continue;if(!best||al<best.al)best={k,al}}};
+          for(const f of [0,2]){const vx=P[k*4+f]-ex,vy=P[k*4+f+1]-ey;const al=vx*dx+vy*dy;if(al<=eps||al>G)continue;if(Math.abs(vx*dy-vy*dx)>LAT)continue;if((!best||al<best.al)&&!gapBlocked(ex,ey,P[k*4+f],P[k*4+f+1]))best={k,al}}};
         const a0=Math.max(0,Math.floor(x0/cs)),a1=Math.min(GW-1,Math.floor(x1/cs)),b0=Math.max(0,Math.floor(y0/cs)),b1=Math.min(CADV.GH-1,Math.floor(y1/cs));
         for(let a=a0;a<=a1;a++)for(let b=b0;b<=b1;b++){const cc=a+b*GW;for(let t=cnt[cc];t<cnt[cc+1];t++)cand(idx[t])}
         for(const k of CADV.long||[])cand(k);
