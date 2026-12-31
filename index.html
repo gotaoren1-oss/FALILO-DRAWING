@@ -731,6 +731,15 @@ html[data-theme=dark] .toast{color:#1D1D1F}
 
 /* a closed drawer is out of reach for taps and the keyboard, not just moved off screen */
 @media (max-width:1180px){.side:not(.open){visibility:hidden;transition:transform .2s,visibility 0s .2s}.side.open{visibility:visible}}
+
+/* the choices while fixing a pipe */
+.pedbar{position:absolute;left:50%;transform:translateX(-50%);bottom:64px;z-index:30;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh2,0 8px 24px #0002);padding:12px;max-width:min(640px,calc(100% - 24px));display:flex;flex-direction:column;gap:8px}
+.pedbar .pt{font-size:14px;color:var(--ink)}
+.pedbar .pr{display:flex;flex-wrap:wrap;gap:8px}
+.pedbar .btn{min-height:44px}
+.pedbar .sw{display:inline-block;width:16px;height:6px;border-radius:3px;margin-inline-end:6px;vertical-align:middle}
+html[data-env=phone] .pedbar{bottom:150px;left:8px;right:8px;transform:none;max-width:none}
+html[data-env=phone] .pedbar .pr{display:grid;grid-template-columns:1fr 1fr}
 </style>
 </head>
 <body>
@@ -1271,7 +1280,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='31.12.2026-r14';
+const BUILD='31.12.2026-r15';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1349,7 +1358,7 @@ const ICP={
  dots:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',fit:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
  drive:'<path d="M8 3h8l6 11h-8z"/><path d="M2 14L8 3l4 7-4 7z"/><path d="M5 21l3-5h14l-3 5z"/>',device:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',sheet:'<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M15 4v16M15 14h6"/>',
- split:'<path d="M4 12h6M14 12h6M12 6v12"/>',line:'<path d="M4 20 20 4"/><circle cx="4" cy="20" r="1.6"/><circle cx="20" cy="4" r="1.6"/>',sym:'<rect x="3" y="3" width="8" height="8" rx="1.5"/><circle cx="17" cy="7" r="4"/><path d="M3 21l4-7 4 7z"/><rect x="14" y="14" width="7" height="7" rx="1"/>',full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',cut:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+ split:'<path d="M4 12h6M14 12h6M12 6v12"/>',line:'<path d="M4 20 20 4"/><circle cx="4" cy="20" r="1.6"/><circle cx="20" cy="4" r="1.6"/>',sym:'<rect x="3" y="3" width="8" height="8" rx="1.5"/><circle cx="17" cy="7" r="4"/><path d="M3 21l4-7 4 7z"/><rect x="14" y="14" width="7" height="7" rx="1"/>',full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',pedit:'<path d="M3 17h7l3-10h8"/><circle cx="13" cy="7" r="2.2"/><path d="M3 13v8M21 3v8"/>',cut:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
  moon:'<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',xl:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 8l8 8M16 8l-8 8"/>',
  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
@@ -2611,10 +2620,10 @@ function keepLabeledNets(raw,data){if(!raw.length)return raw;const pw=PL.pw||Mat
 /* =========================================================
    editor: drawing stage, tools, pen/touch, pipe card, panels
    ========================================================= */
-const TOOLS=[['select','בחירה','V'],['boxsel','בחירת אזור','B'],['hand','הזזת מסך','H'],['pipe','צינור','P'],['item','אביזר ושוחה','I'],['riser','עלייה','R'],['cut','חיתוך צינור','X'],['line','קו, קיר וצורה','L'],['sym','ספריית אביזרים','G'],['dim','מידה','D'],['text','טקסט','T'],['photo','תמונה','M'],['region','שרטוט אזור','A']];
+const TOOLS=[['select','בחירה','V'],['boxsel','בחירת אזור','B'],['hand','הזזת מסך','H'],['pipe','צינור','P'],['item','אביזר ושוחה','I'],['riser','עלייה','R'],['cut','חיתוך צינור','X'],['pedit','תיקון צינור','E'],['line','קו, קיר וצורה','L'],['sym','ספריית אביזרים','G'],['dim','מידה','D'],['text','טקסט','T'],['photo','תמונה','M'],['region','שרטוט אזור','A']];
 /* what each tool does, shown on hover and in the phone's tool sheet */
-const TOOL_HINT={select:'לוחצים על דבר כדי לערוך, לגרור או למחוק אותו',boxsel:'מסמנים מלבן ובוחרים כמה דברים יחד – להזזה, שכפול, סיבוב או מחיקה',hand:'גוררים כדי לזוז בתוכנית',pipe:'לוחצים נקודה אחרי נקודה; לחיצה כפולה מסיימת',item:'לוחצים במקום שבו האביזר או השוחה',riser:'לוחצים על צינור כדי להוסיף עלייה',cut:'לוחצים על צינור כדי לחתוך אותו לשניים',line:'קווים, קירות, מלבנים ועיגולים',sym:'האביזרים שהכנו (אינסטלציה, חשמל, ריהוט, דלתות, שלטים) והפריטים שלך',dim:'שתי לחיצות – והמידה נכתבת',text:'לוחצים במקום וכותבים',photo:'תמונה מהאתר, נעוצה במקום בתוכנית',region:'מסמנים מלבן – כל הסימונים שבתוכו משורטטים לבד',erase:'נגיעה מוחקת דבר אחד, גרירה מוחקת אזור'};
-const TOOL_GROUPS=[['בחירה',['select','boxsel','hand']],['צנרת',['pipe','item','riser','cut']],['שרטוט',['line','sym']],['סימון',['dim','text','photo']],['עריכה',['erase','region']]];
+const TOOL_HINT={select:'לוחצים על דבר כדי לערוך, לגרור או למחוק אותו',boxsel:'מסמנים מלבן ובוחרים כמה דברים יחד – להזזה, שכפול, סיבוב או מחיקה',hand:'גוררים כדי לזוז בתוכנית',pipe:'לוחצים נקודה אחרי נקודה; לחיצה כפולה מסיימת',item:'לוחצים במקום שבו האביזר או השוחה',riser:'לוחצים על צינור כדי להוסיף עלייה',cut:'לוחצים על צינור כדי לחתוך אותו לשניים',pedit:'נגיעה באמצע צינור – קוטעים שם ומחליטים מה הלאה · נגיעה בקצה – ממשיכים אותו או מחברים לצינור אחר',line:'קווים, קירות, מלבנים ועיגולים',sym:'האביזרים שהכנו (אינסטלציה, חשמל, ריהוט, דלתות, שלטים) והפריטים שלך',dim:'שתי לחיצות – והמידה נכתבת',text:'לוחצים במקום וכותבים',photo:'תמונה מהאתר, נעוצה במקום בתוכנית',region:'מסמנים מלבן – כל הסימונים שבתוכו משורטטים לבד',erase:'נגיעה מוחקת דבר אחד, גרירה מוחקת אזור'};
+const TOOL_GROUPS=[['בחירה',['select','boxsel','hand']],['צנרת',['pipe','pedit','item','riser','cut']],['שרטוט',['line','sym']],['סימון',['dim','text','photo']],['עריכה',['erase','region']]];
 const PHONE_MAIN=['select','hand','pipe','item'];
 let BOXCAD=null;/* plan lines inside the last box, when our own items were picked first */
 let SV=null,BG=null,STG=null,rafQ=0,tmp=null,sideTab='qty',cardFor=null,clickPts=null,CARDMIN=false;
@@ -2722,7 +2731,7 @@ function renderTools(){const T=Object.fromEntries(TOOLS.map(t=>[t[0],t]));T.eras
   $('#tools').innerHTML=TOOL_GROUPS.map(([g,ks])=>`<div class="tgrp" aria-label="${g}">${ks.map(tb).join('')}</div>`).join('<div class="sep"></div>')+
   `<div class="sep"></div><button class="tool" data-a="automenu" title="שרטוט אוטומטי מהסימונים בתוכנית">${ic('brain')}<span>שרטוט לבד</span></button><button class="tool" data-a="planmenu" title="החלפת תוכנית, קנה מידה, ספרייה וסעיפים">${ic('file')}<span>תוכנית וקנ"מ</span></button><button class="tool" data-a="toolsheet" title="כל הכלים, עם חיפוש">${ic('grid')}<span>כל הכלים</span></button>`;fitTools()}
 /* the tool rail always fits the screen: if it is taller than the window, the less used tools step into "כל הכלים" (which says how many) – the active tool always stays */
-const TOOL_LOW=['photo','region','sym','text','dim','automenu','erase','line','cut','riser','planmenu','boxsel','hand','item','pipe','select'];
+const TOOL_LOW=['photo','region','sym','text','dim','automenu','erase','line','pedit','cut','riser','planmenu','boxsel','hand','item','pipe','select'];
 function fitTools(){const t=$('#tools');if(!t||S.env==='phone')return;const all=[...t.querySelectorAll('.tool')];all.forEach(b=>b.style.display='');t.querySelectorAll('.sep,.tgrp').forEach(e=>e.style.display='');
   const more=t.querySelector('[data-a=toolsheet]');const over=()=>t.scrollHeight>t.clientHeight+1;let hid=0;
   const tidy=()=>{t.querySelectorAll('.tgrp').forEach(g=>{g.style.display=[...g.children].some(c=>c.style.display!=='none')?'':'none'});let prevSep=true;const kids=[...t.children].filter(e=>e.style.display!=='none');kids.forEach((e,i)=>{if(e.classList.contains('sep')){if(prevSep||i===kids.length-1)e.style.display='none';prevSep=true}else prevSep=false})};
@@ -2743,7 +2752,7 @@ function toolSheet(){const T=Object.fromEntries(TOOLS.map(t=>[t[0],t]));T.erase=
     const b=e.target.closest('[data-st]');if(b){closeModal(m);setTool(b.dataset.st);return}const s=e.target.closest('[data-sa]');if(s){closeModal(m);const el=document.createElement('button');el.dataset.a=s.dataset.sa;setTimeout(()=>{if(s.dataset.sa==='automenu')autoChoice();else planMenu($('#tools'))},50)}}}
 function setTool(t){/* picking a drawing tool closes the open card so it doesn't hide the plan */if(t!==S.tool&&!['select','hand','boxsel'].includes(t)&&STG){S.sel.clear();cardFor=null;CADSEL=null;const h=$('#cardHost');if(h)h.innerHTML=''}
   if(TP_TOOLS.includes(t))S.tpOpen=t!==S.tool?true:!S.tpOpen;else S.tpOpen=false;
-  S.tool=t;tmp=null;clickPts=null;GEOP=null;CADFOR=null;if(!STG)return;renderTools();renderPbar();STG.className='stage'+(t==='hand'?' hand':['pipe','cut','dim','region','item','riser','text','photo','boxsel','erase','line','sym'].includes(t)?' drawc':'');
+  if(t!=='pedit'){PED=null;pedBar()}S.tool=t;tmp=null;clickPts=null;GEOP=null;CADFOR=null;if(!STG)return;renderTools();renderPbar();STG.className='stage'+(t==='hand'?' hand':['pipe','pedit','cut','dim','region','item','riser','text','photo','boxsel','erase','line','sym'].includes(t)?' drawc':'');
   hint({line:geoHint(),sym:'בוחרים פריט בחלון ולוחצים על המקום בשרטוט',pipe:S.env==='desktop'?'משרטטים ביד חופשית או לוחצים נקודה-נקודה. דאבל-קליק לסיום':'משרטטים בתנועה חופשית – הקו מתיישר לבד',item:'בוחרים אביזר למטה ולוחצים על המקום',riser:'לוחצים על קצה צינור – תתווסף עלייה של 1 מ\' באותו קוטר',dim:'לוחצים על שתי נקודות',region:'מסמנים מלבן – כל הסימונים בתוכו ישורטטו',text:'לוחצים איפה לכתוב',photo:'לוחצים איפה צולמה התמונה',boxsel:'גוררים מלבן – כל מה שבתוכו ייבחר. Ctrl+A בוחר הכל',erase:'נוגעים בכל דבר כדי למחוק אותו – גם קו מבנה בודד. גרירת מלבן מוחקת את כל מה שבתוכו'}[t]||'');
   if(t==='photo'){}
   renderStage()}
@@ -2901,6 +2910,7 @@ function renderOverlay(){
     if(tmp.k==='line'){const a=toScr(tmp.a),b=toScr(tmp.b);h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#0B1F33" stroke-width="2" stroke-dasharray="6 4"/><text x="${(a[0]+b[0])/2}" y="${(a[1]+b[1])/2-8}" font-size="13" font-family="IBM Plex Mono" text-anchor="middle" fill="#0B1F33">${fmtM(D(tmp.a,tmp.b))} m</text>`}}
   if(clickPts&&clickPts.length){const pts=[...clickPts,clickPts.hover].filter(Boolean);h+=`<polyline points="${pts.map(p=>toScr(p).join(',')).join(' ')}" fill="none" stroke="${(pipeT(S.typeId)||{}).color}" stroke-width="4" stroke-opacity=".7" stroke-dasharray="8 5"/>`+clickPts.map(p=>{const s=toScr(p);return `<circle cx="${s[0]}" cy="${s[1]}" r="4" fill="#fff" stroke="#0B1F33"/>`}).join('')}
   if(typeof cadSelSVG==='function')h+=cadSelSVG();
+  if(S.tool==='pedit')h+=pedSVG();
   if(snapMark){const s=toScr(snapMark);h+=`<circle cx="${s[0]}" cy="${s[1]}" r="9" fill="none" stroke="#0B5FFF" stroke-width="2.5"/>`}
   $('#ov').innerHTML=h;
 }
@@ -2924,7 +2934,7 @@ const PTR=new Map();let gesture=null,lastPen=0,dragging=null;
 function bindStage(){
   SV.addEventListener('pointerdown',onDown);SV.addEventListener('pointermove',onMove);SV.addEventListener('pointerup',onUp);SV.addEventListener('pointercancel',onUp);
   SV.addEventListener('wheel',e=>{e.preventDefault();const r=STG.getBoundingClientRect();if(e.ctrlKey||Math.abs(e.deltaY)>=40||e.deltaMode)zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?.012:.0016)),e.clientX-r.left,e.clientY-r.top);else{S.view.x+=e.deltaX/S.view.k;S.view.y+=e.deltaY/S.view.k;renderStage()}},{passive:false});
-  SV.addEventListener('dblclick',e=>{if(S.tool==='pipe'&&clickPts){finishClickPipe();e.preventDefault()}});
+  SV.addEventListener('dblclick',e=>{if(S.tool==='pipe'&&clickPts){finishClickPipe();e.preventDefault()}if(S.tool==='pedit'&&PED&&PED.mode==='extend'){pedDo('done');e.preventDefault()}});
   SV.addEventListener('contextmenu',e=>{e.preventDefault();if(Date.now()-rPanAt<350)return;if(GEOP){geoFinish();return}   /* right-drag just panned */
     if(clickPts&&clickPts.length>1)finishClickPipe();clickPts=null;tmp=null;
     if(S.tool!=='hand'){setTool('hand');hint('מצב הזזה · מקש ימני שוב = חזרה לבחירה')}else{setTool('select');hint('מצב בחירה')}});
@@ -2973,6 +2983,7 @@ function onDown(e){CARDMIN=false;if(S.tpOpen){S.tpOpen=false;renderPbar()}
     case 'boxsel':case 'erase':tmp={k:'rect',a:w,b:w,sel:S.tool==='boxsel',erase:S.tool==='erase'};if(S.tool==='boxsel'&&!(e.shiftKey||e.ctrlKey))S.sel.clear();return;
     case 'pipe':{if(clickPts){return}tmp={k:'stroke',raw:[w],t0:Date.now(),scr:[p]};const sn=nearestPipePoint(w,16);if(sn){tmp.raw[0]=sn.p;tmp.startSnap=sn}snapMark=sn?sn.p:null;renderStage();return}
     case 'cut':cutAt(p,w);return;
+    case 'pedit':peditAt(p,w);return;
     case 'line':geoDown(p,w,e);return;
     case 'sym':{if(!SYMS[S.symId])return;const o={id:uid(),t:'sym',sid:S.symId,x:w[0],y:w[1],rot:0};if(S.symView==='side'&&SYM_ELEV[S.symId])o.view='side';mut(()=>objs().push(o));newCard(o.id);renderStage();renderCard();return}
     case 'region':tmp={k:'rect',a:w,b:w};return;
@@ -2982,6 +2993,7 @@ function onDown(e){CARDMIN=false;if(S.tpOpen){S.tpOpen=false;renderPbar()}
 function onMove(e){{const q=PTR.get(e.pointerId);if(q){const np=ptOf(e);if(D(np,q.p)>8)clearTimeout(lpT)}}
   const p=ptOf(e);const q=PTR.get(e.pointerId);if(q)q.p=p;
   if(gesture&&gesture.k==='pinch'){movePinch();return}
+  if(S.tool==='pedit'&&PED&&PED.mode==='extend'&&!gesture&&e.pointerType!=='touch'){const w=toW(...p);const o=byId(PED.id);const sn=(typeof geoSnap==='function'&&geoSnap(w))||(o&&nearestPipePoint(w,14,o.id));PED.hover=sn?sn.p:w;renderOverlay()}
   if(gesture&&gesture.k==='pan'){const dx=p[0]-gesture.p[0],dy=p[1]-gesture.p[1];if(Math.abs(dx)+Math.abs(dy)>3)gesture.moved=true;S.view.x=gesture.v.x-dx/S.view.k;S.view.y=gesture.v.y-dy/S.view.k;renderStage();return}
   const w=toW(...p);
   if(dragging){
@@ -3058,6 +3070,7 @@ async function onUp(e){clearTimeout(lpT);
 let spaceDown=false,rPanAt=0;
 document.addEventListener('keydown',e=>{if(!S.drawing||$('#ed').classList.contains('hide')||e.target.closest('input,textarea,select'))return;
   if(e.code==='Space'){e.preventDefault();if(document.activeElement&&document.activeElement.blur&&document.activeElement!==document.body)document.activeElement.blur();if(!spaceDown){spaceDown=true;STG&&STG.classList.add('spacepan')}return}
+  if(e.key==='Escape'&&PED){pedDo(PED.mode==='cut'?'keep':'done');e.preventDefault();return}
   const k=(/^Key[A-Z]$/.test(e.code)?e.code.slice(3):e.key).toLowerCase();
   if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?doRedo():doUndo();return}
   if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();doRedo();return}
@@ -3128,6 +3141,51 @@ function cutAt(p,w){const h=hitObj(...p);const o=h&&h.id&&byId(h.id);if(!o||o.t!
   if(lastCut&&(lastCut.ids.includes(o.id)||lastCut.ids.includes(b.id))&&Date.now()-lastCut.t<120000){const mid=[o,b].find(q=>[q.pts[0],q.pts[q.pts.length-1]].every(e=>D(e,c)<1e-6||D(e,lastCut.c)<1e-6));
     if(mid){lastCut=null;setTool('select');S.sel=new Set([mid.id]);cardFor=mid.id;renderStage();renderCard();hint('הקטע נחתך · בוחרים לו סוג');return}}
   lastCut={ids:[o.id,b.id],c,t:Date.now()};renderStage();hint('נחתך · לחיצה נוספת על הצינור מפרידה קטע · מקש ימני לסיום')}
+/* ---------- fixing a pipe the program drew: cut it where it is wrong, then decide – stop there, carry on drawing it, or join it to another pipe ---------- */
+let PED=null;
+const pedPartSVG=(o,col)=>o&&o.pts?`<polyline points="${o.pts.map(q=>toScr(q).join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="7" stroke-opacity=".55" stroke-linecap="round" stroke-linejoin="round"/>`:'';
+function pedSVG(){if(!PED)return '';let h='';
+  if(PED.mode==='cut'){h+=pedPartSVG(byId(PED.a),'#FF9500')+pedPartSVG(byId(PED.b),'#0B5FFF');const c=toScr(PED.c);h+=`<circle cx="${c[0]}" cy="${c[1]}" r="8" fill="#fff" stroke="#ED1C24" stroke-width="3"/>`}
+  if(PED.mode==='extend'){const o=byId(PED.id);if(o){h+=pedPartSVG(o,'#0B5FFF');const e=toScr(PED.atStart?o.pts[0]:o.pts[o.pts.length-1]);h+=`<circle cx="${e[0]}" cy="${e[1]}" r="9" fill="#0B5FFF" stroke="#fff" stroke-width="3"/>`;
+    if(PED.hover){const q=toScr(PED.hover);h+=`<line x1="${e[0]}" y1="${e[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#0B5FFF" stroke-width="4" stroke-dasharray="8 5" stroke-opacity=".8"/>`}}}
+  return h}
+/* the bar of choices under the drawing while fixing */
+function pedBar(){let el=$('#pedbar');if(!PED){if(el)el.remove();return}if(!el){el=document.createElement('div');el.id='pedbar';el.className='pedbar';(STG||document.body).appendChild(el);
+    el.onclick=e=>{const b=e.target.closest('[data-pe]');if(!b)return;pedDo(b.dataset.pe)}}
+  const A=PED.mode==='cut'&&byId(PED.a),B=PED.mode==='cut'&&byId(PED.b);
+  el.innerHTML=PED.mode==='cut'?`<div class="pt">הצינור נקטע בנקודה האדומה. מה עושים?</div><div class="pr">
+      <button class="btn sm" data-pe="delA"><span class="sw" style="background:#FF9500"></span>מחיקת הכתום (${fmtM(A?pipeLen(A):0)} מ')</button>
+      <button class="btn sm" data-pe="delB"><span class="sw" style="background:#0B5FFF"></span>מחיקת הכחול (${fmtM(B?pipeLen(B):0)} מ')</button>
+      <button class="btn sm" data-pe="extA">להמשיך את הכתום מכאן</button><button class="btn sm" data-pe="extB">להמשיך את הכחול מכאן</button>
+      <button class="btn sm pri" data-pe="keep">להשאיר שני צינורות</button></div>`
+    :`<div class="pt">ממשיכים את הצינור: כל נגיעה מוסיפה נקודה (נצמדת לקווי התוכנית). נגיעה בקצה של צינור אחר – מחברת אליו.</div><div class="pr">
+      <button class="btn sm" data-pe="undoPt">ביטול הנקודה האחרונה</button><button class="btn sm pri" data-pe="done">סיום</button></div>`}
+function pedDo(a){if(!PED)return;
+  if(a==='keep'||a==='done'){const id=PED.mode==='cut'?PED.b:PED.id;PED=null;pedBar();renderStage();hint(a==='done'?'הצינור עודכן':'עכשיו אלה שני צינורות נפרדים');return}
+  if(a==='delA'||a==='delB'){const id=a==='delA'?PED.a:PED.b;mut(()=>{const i=objs().findIndex(o=>o.id===id);if(i>=0)objs().splice(i,1)});PED=null;pedBar();renderStage();renderCard();hint('הצינור נעצר בנקודה שבחרת');return}
+  if(a==='extA'||a==='extB'){const id=a==='extA'?PED.a:PED.b;const o=byId(id);if(!o)return;const atStart=D(o.pts[0],PED.c)<D(o.pts[o.pts.length-1],PED.c);
+    /* carrying on from the cut means the other part is not this pipe's continuation: it goes */
+    const other=a==='extA'?PED.b:PED.a;mut(()=>{const i=objs().findIndex(q=>q.id===other);if(i>=0)objs().splice(i,1)});PED={mode:'extend',id,atStart,n:0};pedBar();renderStage();hint('נוגעים במקום שאליו הצינור ממשיך');return}
+  if(a==='undoPt'){const o=byId(PED.id);if(o&&PED.n>0&&o.pts.length>2){mut(()=>{if(PED.atStart)o.pts.shift();else o.pts.pop();if(o.len!=null)o.len=null});PED.n--;renderStage();renderCard()}return}}
+/* the end of another pipe near this screen point */
+function pedEndAt(p,except){let best=null;for(const o of objs()){if(o.t!=='pipe'||o.id===except||!objShown(o)||!objEditable(o))continue;for(const st of [true,false]){const q=toScr(st?o.pts[0]:o.pts[o.pts.length-1]);const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<18&&(!best||d<best.d))best={o,st,d}}}return best}
+function peditAt(p,w){
+  if(PED&&PED.mode==='extend'){const o=byId(PED.id);if(!o){PED=null;pedBar();return}
+    const j=pedEndAt(p,o.id);
+    if(j){/* join the two into one pipe, in drawing order */const add=j.st?j.o.pts:[...j.o.pts].reverse();
+      mut(()=>{if(PED.atStart)o.pts=[...[...add].reverse(),...o.pts];else o.pts=[...o.pts,...add];if(o.len!=null||j.o.len!=null)o.len=null;const i=objs().findIndex(q=>q.id===j.o.id);if(i>=0)objs().splice(i,1)});
+      PED=null;pedBar();S.sel=new Set([o.id]);cardFor=o.id;renderStage();renderCard();hint('שני הצינורות חוברו לצינור אחד');return}
+    const sn=(typeof geoSnap==='function'&&geoSnap(w))||nearestPipePoint(w,14,o.id);const q=sn?sn.p:w;const end=PED.atStart?o.pts[0]:o.pts[o.pts.length-1];if(D(q,end)<.02)return;
+    mut(()=>{if(PED.atStart)o.pts.unshift(q);else o.pts.push(q);if(o.len!=null)o.len=null});PED.n++;PED.hover=null;renderStage();renderCard();return}
+  const h=hitObj(...p);let o=h&&h.id&&byId(h.id);
+  /* a tap at a pipe's end: carry it on from there */
+  const e=pedEndAt(p);if(e&&(!o||o.id===e.o.id)){PED={mode:'extend',id:e.o.id,atStart:e.st,n:0};pedBar();renderStage();hint('נוגעים במקום שאליו הצינור ממשיך, או בקצה של צינור אחר כדי לחבר');return}
+  if(!o||o.t!=='pipe'||!objEditable(o)){hint('נוגעים בצינור – באמצע כדי לקטוע, בקצה כדי להמשיך');return}
+  let best=null;for(let i=1;i<o.pts.length;i++){const q=projSeg(w,o.pts[i-1],o.pts[i]);const d=D(w,q);if(!best||d<best.d)best={i,q,d}}
+  const c=[best.q[0],best.q[1]];const A=[...o.pts.slice(0,best.i),c],B=[c,...o.pts.slice(best.i)];const la=polyLen(A),lb=polyLen(B);if(la<.05||lb<.05){PED={mode:'extend',id:o.id,atStart:la<lb,n:0};pedBar();renderStage();return}
+  const tot=la+lb;const b={...clone(o),id:uid(),pts:B,len:o.len!=null?o.len*lb/tot:null};
+  mut(()=>{o.pts=A;if(o.len!=null)o.len=o.len*la/tot;objs().push(b);if(S.drawing.labels){delete S.drawing.labels['p:'+o.id];delete S.drawing.labels['c:'+o.id]}});PAGE_C=null;
+  PED={mode:'cut',a:o.id,b:b.id,c};S.sel.clear();cardFor=null;renderCard();pedBar();renderStage()}
 /* resize the drawing only: positions change, but lengths, labels and symbol/text sizes stay exactly as they were */
 function scaleSel(k){const os=[...S.sel].map(byId).filter(o=>o&&objEditable(o));if(!os.length||!(k>0))return;const pts=os.flatMap(o=>o.pts||(o.a?[o.a,o.b]:[[o.x,o.y]]));const b=bboxOf(pts);const c=[(b.x0+b.x1)/2,(b.y0+b.y1)/2];const f=p=>[c[0]+(p[0]-c[0])*k,c[1]+(p[1]-c[1])*k];
   mut(()=>{for(const o of os){if(o.pts){if(o.t==='pipe'&&o.len==null)o.len=pipeLen(o);o.pts=o.pts.map(f)}if(o.a){if(!o.txt)o.txt=fmtM(D(o.a,o.b));o.a=f(o.a);o.b=f(o.b)}if(o.x!=null){const q=f([o.x,o.y]);o.x=q[0];o.y=q[1]}}});
