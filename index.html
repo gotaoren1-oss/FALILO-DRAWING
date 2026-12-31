@@ -1263,7 +1263,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='31.12.2026-r10';
+const BUILD='31.12.2026-r11';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -5684,7 +5684,10 @@ function lockScreen(){return new Promise(res=>{const el=document.createElement('
 async function boot(){
   document.documentElement.dataset.theme=PREF.theme;
   if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-  if(OWNERS.length&&location.protocol==='https:'&&PREF.gcid)await lockScreen();
+  /* the sign-in screen only for someone this device does not know yet. A user who already signed in here goes straight to the home page –
+     no Google window on every visit (and none after the phone reloads the page). Drive reconnects when they tap their picture or save to Drive */
+  if(OWNERS.length&&location.protocol==='https:'&&PREF.gcid&&!(PREF.gUser&&isOwner()))await lockScreen();
+  else if(PREF.gUser&&PREF.gcid&&location.protocol==='https:'&&!GD.token)setTimeout(()=>{try{toast('שלום '+(PREF.gUser.name||PREF.gUser.email)+' · העבודה נשמרת במכשיר. לשמירה גם ב-Drive – לוחצים על התמונה שלך למעלה',5000)}catch(e){}},2500);
   const introP=intro();
   if(S.env)document.documentElement.dataset.env=S.env;
   await loadDir();
