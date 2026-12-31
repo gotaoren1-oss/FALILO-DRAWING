@@ -1263,7 +1263,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='31.12.2026-r11';
+const BUILD='31.12.2026-r12';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1794,8 +1794,7 @@ const isFalCol=c=>{const x=String(c||'').replace('fill:','');return /^#[0-9a-f]{
 /* every line of a PDF page (used for reading marks and for the live PDF) */
 async function pdfVecScan(page,vp,doc,onProg,opt={}){
   const pdfjs=await getLib('pdf');const O=pdfjs.OPS;
-  let ol=await page.getOperatorList({annotationMode:pdfjs.AnnotationMode.DISABLE});
-  const fn=ol.fnArray,ar=ol.argsArray;ol=null;const VT=vp.transform;
+  const VT=vp.transform;
   const mul=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];
   let ctm=VT.slice();const stack=[];let color='#000000',fcolor='#000000';const cstack=[],fstack=[];let lw=1;const wstack=[];const pal=[],palIx=new Map();const cIx=c=>{let i=palIx.get(c);if(i==null){i=pal.length;pal.push(c);palIx.set(c,i)}return i};
   let wid=new Float32Array(1<<18),cid=new Uint16Array(1<<18),lid=new Uint16Array(1<<18);const lays=['ללא שכבה'],layIx=new Map();let curL=0;const lst=[];
@@ -1805,6 +1804,10 @@ async function pdfVecScan(page,vp,doc,onProg,opt={}){
   const isWhite=c=>{const v=hex2rgb(c);return v[0]>235&&v[1]>235&&v[2]>235};
   const fills=[];let imgA=0;const pageA=Math.abs(vp.width*vp.height)||1;
   let inAnn=0;let cx=0,cy=0,sx=0,sy=0,hasPt=false;
+  /* the page's drawing commands are read as a stream, a chunk at a time, and each chunk is dropped once its lines are taken –
+     a big plan (millions of lines) never sits in memory as one huge list (that is what closed the page on phones) */
+  let done=0;const est=Math.max(2e5,opt.est||0);
+  const chunk=async(fn,ar)=>{
   for(let i=0;i<fn.length;i++){const f=fn[i],a=ar[i];
     if(f===O.beginAnnotation){inAnn++;continue}if(f===O.endAnnotation){inAnn--;continue}if(inAnn)continue;
     switch(f){
@@ -1838,10 +1841,21 @@ async function pdfVecScan(page,vp,doc,onProg,opt={}){
       case O.endPath:pend.length=0;hasPt=false;break;
       case O.paintImageXObject:case O.paintInlineImageXObject:case O.paintImageMaskXObject:case O.paintImageXObjectRepeat:imgA+=Math.abs(ctm[0]*ctm[3]-ctm[1]*ctm[2]);break;
     }
-    if(onProg&&!(i%40000)){onProg(i/fn.length);await sleep(0)}
   }
+  const was=done;done+=fn.length;if((done/50000|0)!==(was/50000|0)){if(onProg)onProg(Math.min(.97,done/est));await sleep(0)}};
+  let streamed=false;
+  try{const T=page._transport,ia=T&&T.getRenderingIntent&&T.getRenderingIntent('display',pdfjs.AnnotationMode.DISABLE,null,true);
+    if(ia&&T.messageHandler){const {map,transfers}=ia.annotationStorageSerializable||{};
+      const rd=T.messageHandler.sendWithStream('GetOperatorList',{pageIndex:page._pageIndex,intent:ia.renderingIntent,cacheKey:ia.cacheKey+'_scan'+uid(),annotationStorage:map||null},transfers||[]).getReader();
+      streamed=true;for(;;){const {value,done:end}=await rd.read();if(end)break;if(value&&value.fnArray)await chunk(value.fnArray,value.argsArray)}}}
+  catch(e){if(streamed)throw e;console.warn('stream scan',e)}
+  if(!streamed){let ol=await page.getOperatorList({annotationMode:pdfjs.AnnotationMode.DISABLE});const fn=ol.fnArray,ar=ol.argsArray;ol=null;
+    for(let k=0;k<fn.length;k+=40000)await chunk(fn.slice(k,k+40000),ar.slice(k,k+40000))}
+  if(onProg)onProg(1);
   let names=null;if(lays.length>1){try{const cfg=await doc.getOptionalContentConfig();names=lays.map((id,i)=>{if(!i)return id;try{const g=cfg.getGroup(id);return (g&&g.name)||id}catch(e){return id}})}catch(e){names=lays}}
-  return {segs:segs.subarray(0,n),wid:wid.subarray(0,n>>2),cid:cid.subarray(0,n>>2),lid:lid.subarray(0,n>>2),pal,names,fills,img:imgA/pageA}}
+  /* the page keeps its list of drawing commands (can be a GB for a big plan) – let it go now that the lines are read; copy the lines to tight arrays */
+  try{page.cleanup()}catch(e){}
+  return {segs:segs.slice(0,n),wid:wid.slice(0,n>>2),cid:cid.slice(0,n>>2),lid:lid.slice(0,n>>2),pal,names,fills,img:imgA/pageA}}
 async function readVectors(onProg){
   if(PL.vec)return PL.vec;
   /* a DWG/DXF plan: lines come straight from the drawing, with their real layers */
@@ -1879,7 +1893,11 @@ async function importPlanFile(file,onStep){
     plan={kind:'pdf',blob:key,name:file.name,page,w:vp.width,h:vp.height,N:null};
     /* a PDF made by a drawing program becomes a live plan (every line can be picked and defined) */
     if(PREF.pdfLive!==false){try{const res=await pdfToCad(pg,doc,f=>onStep&&onStep('קורא את הקווים '+Math.round(f*100)+'%'),new Uint8Array(await file.arrayBuffer()));const k=await pdfLiveDecide(res);
-      if(k==='live'){const ck='cad_'+uid();await DB.blobPut(ck,res.c);plan.cad=ck;plan.pdfLive=true;plan.liveN=res.n;if(res.pimg){const ik='pimg_'+uid();await DB.blobPut(ik,res.pimg);plan.pimg=ik;plan.pimgK=res.pimgK}}else if(k==='scan')plan.scanned=true}catch(e){console.warn('live pdf',e);plan.liveErr=String(e&&e.message||e)}}
+      if(k==='live'){const ck='cad_'+uid();
+        /* a very big plan is kept in pieces (tiles), like a huge DWG – only the part on screen is in memory */
+        if(cadTileNeed(res.c)){onStep&&onStep('שומר את התוכנית בחלקים במכשיר');const meta=await cadTileWrite(ck,res.c,q=>onStep&&onStep(`שומר את התוכנית בחלקים · ${q}`));res.c=null;await DB.blobPut(ck,meta);plan.tiles=meta.tiles.list.map(e=>e.t);CAD_HOT={k:ck,c:meta}}
+        else await DB.blobPut(ck,res.c);
+        plan.cad=ck;plan.pdfLive=true;plan.liveN=res.n;if(res.pimg){const ik='pimg_'+uid();await DB.blobPut(ik,res.pimg);plan.pimg=ik;plan.pimgK=res.pimgK}}else if(k==='scan')plan.scanned=true}catch(e){console.warn('live pdf',e);plan.liveErr=String(e&&e.message||e)}}
     pdfClose(doc);
   }else{const bmp=await createImageBitmap(file);plan={kind:'img',blob:key,name:file.name,w:bmp.width,h:bmp.height,mpp:null}}
   return plan;
@@ -6408,9 +6426,14 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-cm]'
   if(k==='lines')cadMultiApply('lines');if(k==='walls')cadMultiApply('walls');
   if(k==='del'){if(!await confirmModal(`למחוק ${CADSEL.s.length} קווים${CADSEL.f&&CADSEL.f.length?' ו-'+CADSEL.f.length+' מילויים ואותיות':''} מהתוכנית?`,'אפשר להחזיר עם "אחורה".','מחיקה',true))return;const s=CADSEL;cadMut(cd=>{cadMergeDel(s.s);if(s.t.length)cd.delT=[...new Set([...(cd.delT||[]),...s.t])];if(s.f&&s.f.length)cd.delF=[...new Set([...(cd.delF||[]),...s.f])]});CADSEL=null;$('#cardHost').innerHTML='';renderStage()}});
 
+/* AutoCAD's Hebrew fonts put the letters at the codes of phonetic signs (ʤʣʸʴ…) and in drawing order (right to left as stored left to right):
+   map them back to Hebrew letters and logical order, so the text reads and searches properly */
+function heIPA(s){if(!/[\u02A0-\u02BA]/.test(s))return s;const m=[...s].map(c=>{const k=c.charCodeAt(0);return k>=0x2A0&&k<=0x2BA?String.fromCharCode(k+0x330):c}).join('');
+  const tk=m.match(/[\u05D0-\u05EA]+|[^\u05D0-\u05EA]+/g)||[];const sw={'(':')',')':'(','[':']',']':'[','<':'>','>':'<'};
+  return tk.reverse().map(t=>/[\u05D0-\u05EA]/.test(t)?[...t].reverse().join(''):[...t].map(c=>sw[c]||c).join('')).join('').trim()}
 /* ---------- live PDF: a PDF made by a drawing program becomes a plan you can edit like a DWG ---------- */
 async function pdfToCad(page,doc,onProg,bytes){const vp=page.getViewport({scale:1});
-  const r=await pdfVecScan(page,vp,doc,onProg,{fills:true});const n=r.segs.length/4;
+  const r=await pdfVecScan(page,vp,doc,onProg,{fills:true,est:bytes?bytes.length*.42:0});const n=r.segs.length/4;
   /* layers: the PDF's own (AutoCAD keeps them) or, when it has none, one per colour */
   let names,lix;const pal=r.pal;const cn=new Map();const nm=c=>{const s=String(c);const hx=s.replace('fill:','').toLowerCase();if(!cn.has(hx))cn.set(hx,cn.size+1);return (s.startsWith('fill:')?'מילוי':'קווים')+' – צבע '+cn.get(hx)};
   if(r.names&&r.names.length>1){names=r.names.slice();lix=Uint16Array.from(r.lid)}
@@ -6421,15 +6444,17 @@ async function pdfToCad(page,doc,onProg,bytes){const vp=page.getViewport({scale:
   const fills=r.fills.filter(f=>f.loops.length).map(f=>({loops:f.loops,col:f.col,solid:true,lay:fillLay(f)}));
   /* real text (fonts) – letters drawn as lines are already in the lines */
   const texts=[];try{const tc=await page.getTextContent();const T=vp.transform;
-    for(const it of tc.items){const s=String(it.str||'');if(!s.trim())continue;const m=it.transform;const fs=Math.hypot(m[2],m[3])||Math.hypot(m[0],m[1]);if(!(fs>0))continue;
+    for(const it of tc.items){const s=heIPA(String(it.str||''));if(!s.trim())continue;const m=it.transform;const fs=Math.hypot(m[2],m[3])||Math.hypot(m[0],m[1]);if(!(fs>0))continue;
       const ang=Math.atan2(m[1],m[0]);const p=[T[0]*m[4]+T[2]*m[5]+T[4],T[1]*m[4]+T[3]*m[5]+T[5]];const va=Math.atan2(T[1]*Math.cos(ang)+T[3]*Math.sin(ang),T[0]*Math.cos(ang)+T[2]*Math.sin(ang));
       const sc=Math.hypot(T[0],T[1]);texts.push({s,x:p[0],y:p[1],h:fs*sc/1.4,rot:va,lay:'טקסטים'})}}catch(e){}
   /* letters as outlines (exact); the text itself is kept only for reading the scale and searching */
-  let glyphs=null,pimg=null,pimgK=1;if(bytes){try{const gr=await pdfGlyphFills(bytes,page.pageNumber||1);glyphs=gr.glyphs;pimg=gr.img;pimgK=gr.imgK}catch(e){console.warn('glyphs',e)}}
+  /* a very big plan: drawing every letter as an outline means reading the whole page a second time – too much memory on a phone. The real text is used instead */
+  const heavy=n>(IS_MOB?(DEV_MEM<=4?8e5:1.5e6):5e6);
+  let glyphs=null,pimg=null,pimgK=1;if(bytes&&!heavy){try{const gr=await pdfGlyphFills(bytes,page.pageNumber||1);glyphs=gr.glyphs;pimg=gr.img;pimgK=gr.imgK}catch(e){console.warn('glyphs',e)}}
   if(glyphs&&glyphs.length){for(const g of glyphs)fills.push({loops:g.loops,col:/^#[0-9a-f]{6}$/i.test(g.col)?g.col:'#222222',solid:true,lay:'טקסטים',glyph:1})}
   if((texts.length||(glyphs&&glyphs.length))&&!names.includes('טקסטים'))names.push('טקסטים');
   const useGlyph=!!(glyphs&&glyphs.length);
-  return {c:{segs:r.segs,cix:r.cid,lix,pal,names,wid:r.wid,texts:useGlyph?[]:texts,ptexts:useGlyph?texts:[],fills,inserts:[],pdfLive:true},n,img:r.img,pimg,pimgK,w:vp.width,h:vp.height}}
+  return {c:{segs:r.segs,cix:r.cid,lix,pal,names,wid:r.wid,texts:useGlyph?[]:texts,ptexts:useGlyph?texts:[],fills,inserts:[],pdfLive:true,pw:vp.width,ph:vp.height},n,img:r.img,pimg,pimgK,w:vp.width,h:vp.height}}
 /* letters exactly as the PDF draws them: pdf.js is asked to draw every glyph as a path, and the paths are caught on the way to the canvas.
    (reading the text itself is not enough – many Hebrew CAD fonts carry wrong letter codes) */
 let GLYPH_PATCHED=false;const GREC={on:0,loops:[],cur:null};
