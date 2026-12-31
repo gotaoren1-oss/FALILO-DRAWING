@@ -186,7 +186,6 @@ html[data-theme=dark] .stage{background:#111113}
 .crow .swb{width:34px;height:34px;border-radius:9px;border:1px solid #0002;flex:none}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 20px;border-radius:12px;font-size:14px;z-index:200;box-shadow:0 8px 24px #0005;animation:mu .2s;max-width:90vw;text-align:center}
 /* a message never blocks the tools under it; on phone and tablet it sits above the bottom tool bar */
-.toast{pointer-events:none}.toast button,.toast a{pointer-events:auto}
 [data-env=phone] .toast,[data-env=touch] .toast{bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 .prog{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.prog>div{height:100%;background:var(--gold);transition:width .25s linear}
 .prog.run>div{background-image:linear-gradient(45deg,rgba(255,255,255,.28) 25%,transparent 25%,transparent 50%,rgba(255,255,255,.28) 50%,rgba(255,255,255,.28) 75%,transparent 75%);background-size:22px 22px;animation:progrun 1s linear infinite}@keyframes progrun{to{background-position:22px 0}}
@@ -597,7 +596,7 @@ html:not([data-env=phone]) .tpanel,html:not([data-env=phone]) .tchip{bottom:58px
 html[data-env=phone] .floatl>*{box-shadow:var(--sh1)!important}
 /* phone: smaller chips so the whole row fits; it still slides sideways if needed */
 html[data-env=phone] .floatl{gap:6px;left:8px!important;max-width:calc(100% - 16px)}
-html[data-env=phone] .floatl>*{font-size:13px!important;padding:0 10px!important;min-height:40px!important;gap:4px}
+html[data-env=phone] .floatl>*{font-size:13px!important;padding:0 10px!important;min-height:44px!important;gap:4px}
 html[data-env=phone] .floatl>* svg{width:16px;height:16px}
 /* one side panel: tabs underlined */
 .side{background:var(--card)!important;border-color:var(--line)!important}
@@ -727,6 +726,11 @@ html[data-env=phone] #coach{bottom:150px}
 
 .stage>canvas,.stage>svg,.vstage>canvas,.vstage>svg,#vc,#vsv{touch-action:none}
 .floatl{touch-action:pan-x;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+
+html[data-theme=dark] .toast{color:#1D1D1F}
+
+/* a closed drawer is out of reach for taps and the keyboard, not just moved off screen */
+@media (max-width:1180px){.side:not(.open){visibility:hidden;transition:transform .2s,visibility 0s .2s}.side.open{visibility:visible}}
 </style>
 </head>
 <body>
@@ -1267,7 +1271,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='31.12.2026-r13';
+const BUILD='31.12.2026-r14';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -6249,24 +6253,45 @@ function cadToLines(ids){if(!ids||!ids.length)return [];const c=CADV.c,P=c.segs,
   return out}
 /* a line in a plan is often broken by its own label ("CDA", "Ø110") or a symbol: carry on across such a gap when the next piece of the same layer
    lies straight ahead (same direction, within a few metres) – so one click takes the whole run, not just the piece between two labels */
-/* the gap is only a label if nothing else stands in it: a manhole, a fitting or any symbol (a fixture we placed, or a drawn shape of another layer
-   whose edge is a real line, not the small strokes of letters) ends the pipe there */
-function gapBlocked(ax,ay,bx,by){const c=CADV.c,P=c.segs,{cs,GW,cnt,idx}=CADV;const pl=S.drawing.plan,kM=planK(pl);const gl=Math.hypot(bx-ax,by-ay);if(gl<1e-9)return false;
-  const ux=(bx-ax)/gl,uy=(by-ay)/gl,pad=Math.max(gl*.15,.15/kM);
+/* is there something standing in the gap between two pieces of a line? Learned from the real plans:
+   – pieces of a dashed line, a label (CDA, Ø110, 4"), a grid line or wall or another pipe passing across → the same pipe goes on
+   – a block (valve, fitting, manhole symbol), a fixture we placed, or a drawn shape the line enters and leaves (a manhole box) → the pipe ends there */
+function gapBlocked(ax,ay,bx,by,j0,k0){const c=CADV.c,P=c.segs,{cs,GW,cnt,idx}=CADV;const pl=S.drawing.plan,kM=planK(pl);const gl=Math.hypot(bx-ax,by-ay);if(gl<1e-9)return false;
+  const ux=(bx-ax)/gl,uy=(by-ay)/gl;const inBox=(x,y,pad,lat)=>{const vx=x-ax,vy=y-ay;const al=vx*ux+vy*uy;return al>-pad&&al<gl+pad&&Math.abs(vx*uy-vy*ux)<lat};
   /* our own fixtures / manholes */
-  for(const o of objs()){if(o.t!=='item'||o.x==null)continue;const x=o.x/kM-ax,y=o.y/kM-ay;const al=x*ux+y*uy;if(al>-pad&&al<gl+pad&&Math.abs(x*uy-y*ux)<pad*2)return true}
-  /* a written label sits in the gap (CDA, Ø110, any Latin word or number): it is the pipe's own label – carry on */
-  const TX=(c.texts||[]);for(const tt of TX){if(tt.x==null)continue;const s0=String(tt.s||'');if(!/[A-Za-z0-9Ø"'.\/-]/.test(s0))continue;const x=tt.x-ax,y=tt.y-ay;const al=x*ux+y*uy,lat=Math.abs(x*uy-y*ux);const hh=Math.max(tt.h||0,gl*.2);if(al>-hh&&al<gl+hh&&lat<Math.max(hh*1.5,gl*.35))return false}
-  /* a symbol stands in it if a line of real length crosses the gap: the edge of a manhole box, a fitting. Long through-lines (grid, walls) and the short strokes of letters don't count */
-  const minLen=Math.max(gl*.5,.15/kM),maxLen=Math.max(gl*3,1.2/kM);const L=c.lix;
-  const hit=k=>{if(CADV.del[k])return false;const x1=P[k*4],y1=P[k*4+1],x2=P[k*4+2],y2=P[k*4+3];const sl=Math.hypot(x2-x1,y2-y1);if(sl<minLen||sl>maxLen)return false;
-    const d=(x2-x1)*uy-(y2-y1)*ux;if(Math.abs(d)<1e-12)return false;const t=((ax-x1)*uy-(ay-y1)*ux)/d,s2=((x1-ax)*(y2-y1)-(y1-ay)*(x2-x1))/(-d);
-    return t>=0&&t<=1&&s2>-1e-9&&s2<gl+1e-9};
-  const x0=Math.min(ax,bx),x1=Math.max(ax,bx),y0=Math.min(ay,by),y1=Math.max(ay,by);
+  for(const o of objs()){if(o.t!=='item'||o.x==null)continue;if(inBox(o.x/kM,o.y/kM,Math.max(gl*.15,.15/kM),Math.max(gl*.6,.3/kM)))return true}
+  /* a block from the drawing (valve, fitting, manhole…) – not a label block */
+  for(const t of c.inserts||[]){if(/tag|label|text|dim|title|slop|arrow|shipua|chetz|north|תווית|כיתוב|שיפוע|חץ/i.test(String(t.name||'')))continue;if(inBox(t.x,t.y,gl*.1,Math.max(gl*.6,.15/kM)))return true}
+  /* is there a written label in the gap? then little strokes there are its letters */
+  let label=false;for(const tt of c.texts||[]){if(tt.x==null)continue;const hh=Math.max(tt.h||0,gl*.15);if(inBox(tt.x,tt.y,hh,Math.max(hh*1.5,gl*.4))){label=true;break}}
+  const x0=Math.min(ax,bx)-gl*.1,x1=Math.max(ax,bx)+gl*.1,y0=Math.min(ay,by)-gl*.1,y1=Math.max(ay,by)+gl*.1;
   const a0=Math.max(0,Math.floor(x0/cs)),a1=Math.min(GW-1,Math.floor(x1/cs)),b0=Math.max(0,Math.floor(y0/cs)),b1=Math.min(CADV.GH-1,Math.floor(y1/cs));
-  for(let a=a0;a<=a1;a++)for(let b=b0;b<=b1;b++){const cc=a+b*GW;for(let t=cnt[cc];t<cnt[cc+1];t++)if(hit(idx[t]))return true}
-  for(const k of CADV.long||[])if(hit(k))return true;
-  return false}
+  const cand=new Set();for(let a=a0;a<=a1;a++)for(let b=b0;b<=b1;b++){const cc=a+b*GW;for(let t=cnt[cc];t<cnt[cc+1];t++)cand.add(idx[t])}for(const k of CADV.long||[])cand.add(k);
+  /* does this segment carry on beyond itself in a straight line (a dashed pipe, a grid line)? then it only passes across */
+  const runs=(k,len)=>{const x1=P[k*4],y1=P[k*4+1],x2=P[k*4+2],y2=P[k*4+3];const wx=(x2-x1)/len,wy=(y2-y1)/len;const R=Math.max(len*1.5,.3/kM);let hit=false;
+    const qa0=Math.max(0,Math.floor((Math.min(x1,x2)-R)/cs)),qa1=Math.min(GW-1,Math.floor((Math.max(x1,x2)+R)/cs)),qb0=Math.max(0,Math.floor((Math.min(y1,y2)-R)/cs)),qb1=Math.min(CADV.GH-1,Math.floor((Math.max(y1,y2)+R)/cs));
+    for(let a=qa0;a<=qa1&&!hit;a++)for(let b=qb0;b<=qb1&&!hit;b++){const cc=a+b*GW;for(let t=cnt[cc];t<cnt[cc+1];t++){const m=idx[t];if(m===k||c.lix[m]!==c.lix[k])continue;const ml=Math.hypot(P[m*4+2]-P[m*4],P[m*4+3]-P[m*4+1]);if(ml<1e-9)continue;
+      if(Math.abs(((P[m*4+2]-P[m*4])*wy-(P[m*4+3]-P[m*4+1])*wx)/ml)>.07)continue;for(const f of [0,2]){const vx=P[m*4+f]-x1,vy=P[m*4+f+1]-y1;if(Math.abs(vx*wy-vy*wx)>Math.max(len*.03,.02/kM))continue;const al=vx*wx+vy*wy;if(al<-1e-9-0||al>len+1e-9){if(al>-R&&al<len+R){hit=true;break}}}if(hit)break}}
+    return hit};
+  let strokes=0;const cross=[];
+  for(const k of cand){if(k===j0||k===k0||(CADV.del&&CADV.del[k]))continue;const x1=P[k*4],y1=P[k*4+1],x2=P[k*4+2],y2=P[k*4+3];const len=Math.hypot(x2-x1,y2-y1);if(len<1e-9)continue;
+    const d=(x2-x1)*uy-(y2-y1)*ux;const sin=Math.abs(d)/len;
+    if(len<gl*.45&&inBox(x1,y1,0,gl*.6)&&inBox(x2,y2,0,gl*.6))strokes++;
+    if(sin<.3)continue;const t=((ax-x1)*uy-(ay-y1)*ux)/d,s2=((x1-ax)*(y2-y1)-(y1-ay)*(x2-x1))/(-d);
+    if(t<0||t>1||s2<gl*.05||s2>gl*.95)continue;cross.push([k,len])}
+  const letters=label||strokes>6;let solid=0,big=false;
+  /* a leader: a thin line that runs to a written label (one or two pieces) – it points at the pipe, it does not stand on it */
+  const TX=c.texts||[];const nearText=(x,y)=>{for(const t of TX){if(t.x==null)continue;const h=t.h||.2/kM;const w=String(t.s||'').length*h*.62;const r=(t.rot||0)*Math.PI/180;const cx2=Math.cos(r),sn2=Math.sin(r);
+      const vx=x-t.x,vy=y-t.y;const al=vx*cx2+vy*sn2;const lt=-vx*sn2+vy*cx2;const pad=Math.max(h*2,.3/kM);
+      /* anywhere along the text (whatever its alignment) and a little around it */
+      if(al>-w-pad&&al<w+pad&&Math.abs(lt)<h*1.5+pad)return true}return false};
+  const leader=k=>{if(/TEXT|DIM|ANNO|LEAD|NOTE|כיתוב|מידות|טקסט/i.test(String(c.names?c.names[c.lix[k]]:'')))return true;const ends=[[P[k*4],P[k*4+1]],[P[k*4+2],P[k*4+3]]];if(ends.some(e=>nearText(e[0],e[1])))return true;
+    /* one more piece away */const tol=Math.max(.01/kM,1e-6);for(const [x,y] of ends){const a=Math.floor(x/cs),b=Math.floor(y/cs);if(a<0||b<0||a>=GW||b>=CADV.GH)continue;const cc=a+b*GW;for(let t=cnt[cc];t<cnt[cc+1];t++){const m=idx[t];if(m===k||c.lix[m]!==c.lix[k])continue;
+      for(const f of [0,2])if(Math.abs(P[m*4+f]-x)<tol&&Math.abs(P[m*4+f+1]-y)<tol){const o=2-f;if(nearText(P[m*4+o],P[m*4+o+1]))return true}}}return false};
+  let ld=0;const why=[];for(const [k,len] of cross){if(len>gl*3)continue;if(letters&&len<gl*.45)continue;if(runs(k,len))continue;if(leader(k)){ld++;continue}solid++;if(len>=gl*.6)big=true;if(self.__GBDBG)why.push((c.names?c.names[c.lix[k]]:c.lix[k])+':'+(len*kM).toFixed(2))}
+  if(self.__GBDBG)self.__GBDBG.last=why.join(',');
+  /* a symbol is several edges across the line; one thin line that leads to a label is not */
+  return solid>=2||(solid===1&&big&&!letters)||solid+ld>=3}
 function cadChain(j0){const c=CADV.c,P=c.segs,L=c.lix[j0];const out=new Set([j0]);cadChain0(j0,out);const {cs,GW,cnt,idx}=CADV;const pl=S.drawing&&S.drawing.plan;if(!pl)return [...out];
   const kM=planK(pl),G=2.5/kM,LAT=.08/kM,SIN=Math.sin(4*Math.PI/180),eps=1e-3*Math.max(1,cs);const tried=new Set();
   for(let round=0;round<200;round++){const deg=new Map();const key=(x,y)=>Math.round(x/eps)+','+Math.round(y/eps);
@@ -6278,7 +6303,7 @@ function cadChain(j0){const c=CADV.c,P=c.segs,L=c.lix[j0];const out=new Set([j0]
         const x0=Math.min(ex,ex+dx*G)-LAT,x1=Math.max(ex,ex+dx*G)+LAT,y0=Math.min(ey,ey+dy*G)-LAT,y1=Math.max(ey,ey+dy*G)+LAT;
         const cand=k=>{if(out.has(k)||c.lix[k]!==L||CADV.del[k])return;const kl=Math.hypot(P[k*4+2]-P[k*4],P[k*4+3]-P[k*4+1]);if(kl<1e-9)return;
           const kx=(P[k*4+2]-P[k*4])/kl,ky=(P[k*4+3]-P[k*4+1])/kl;if(Math.abs(kx*dy-ky*dx)>SIN)return;
-          for(const f of [0,2]){const vx=P[k*4+f]-ex,vy=P[k*4+f+1]-ey;const al=vx*dx+vy*dy;if(al<=eps||al>G)continue;if(Math.abs(vx*dy-vy*dx)>LAT)continue;if((!best||al<best.al)&&!gapBlocked(ex,ey,P[k*4+f],P[k*4+f+1]))best={k,al}}};
+          for(const f of [0,2]){const vx=P[k*4+f]-ex,vy=P[k*4+f+1]-ey;const al=vx*dx+vy*dy;if(al<=eps||al>G)continue;if(Math.abs(vx*dy-vy*dx)>LAT)continue;if((!best||al<best.al)&&!gapBlocked(ex,ey,P[k*4+f],P[k*4+f+1],j,k))best={k,al}}};
         const a0=Math.max(0,Math.floor(x0/cs)),a1=Math.min(GW-1,Math.floor(x1/cs)),b0=Math.max(0,Math.floor(y0/cs)),b1=Math.min(CADV.GH-1,Math.floor(y1/cs));
         for(let a=a0;a<=a1;a++)for(let b=b0;b<=b1;b++){const cc=a+b*GW;for(let t=cnt[cc];t<cnt[cc+1];t++)cand(idx[t])}
         for(const k of CADV.long||[])cand(k);
