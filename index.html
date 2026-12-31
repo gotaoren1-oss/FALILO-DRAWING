@@ -595,6 +595,10 @@ html:not([data-env=phone]) .floatl>*{min-height:32px!important;font-size:13px!im
 html:not([data-env=phone]) .floatl>*:hover{background:var(--bg)!important}
 html:not([data-env=phone]) .tpanel,html:not([data-env=phone]) .tchip{bottom:58px}
 html[data-env=phone] .floatl>*{box-shadow:var(--sh1)!important}
+/* phone: smaller chips so the whole row fits; it still slides sideways if needed */
+html[data-env=phone] .floatl{gap:6px;left:8px!important;max-width:calc(100% - 16px)}
+html[data-env=phone] .floatl>*{font-size:13px!important;padding:0 10px!important;min-height:40px!important;gap:4px}
+html[data-env=phone] .floatl>* svg{width:16px;height:16px}
 /* one side panel: tabs underlined */
 .side{background:var(--card)!important;border-color:var(--line)!important}
 .tabs{padding:0 10px;gap:2px;border-bottom:1px solid var(--line)}
@@ -1263,7 +1267,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='31.12.2026-r12';
+const BUILD='31.12.2026-r13';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -2701,7 +2705,7 @@ function renderFloat(){const d=S.drawing,p=d.plan;let sc='';
   else if(p&&p.kind==='pdf')sc=p.N?`<button class="tag dk" data-a="scale">1:${p.N}${d.scaleSrc&&S.env!=='phone'?' · '+d.scaleSrc:''}</button>`:`<button class="tag" data-a="scale" style="border-color:var(--accent);color:var(--warn)">קבע קנה מידה</button>`;
   else if(p)sc=p.mpp?`<button class="tag dk" data-a="scale">מכויל</button>`:`<button class="tag" data-a="scale" style="border-color:var(--accent);color:var(--warn)">כיול לפי קו ידוע</button>`;
   else sc=`<span class="tag dk">שרטוט חופשי · מטרים</span>`;
-  const ph=layHidden('plan');const pg=pageShown()&&PAGE_LAY?`${PAGE_LAY.pk} · 1:${PAGE_LAY.N}`:'';$('#floatl').innerHTML=sc+`<button class="tag ${pageShown()?'dk':''}" data-a="pagetoggle">${ic('sheet')} דף${pg?' · '+pg:''}</button><button class="tag ${S.drawing.hideLabels?'':'dk'}" data-a="labtoggle" title="הצגה והסתרה של התוויות">${ic(S.drawing.hideLabels?'eyeoff':'eye')} תוויות</button>`+(p?`<button class="tag ${ph?'':'dk'}" data-a="plantoggle">${ic(ph?'eyeoff':'eye')} תוכנית מקור</button>${ph?'':`<label class="tag" title="שקיפות התוכנית" style="gap:6px"><input type="range" dir="ltr" data-bga min="0" max="100" step="5" value="${Math.round((d.bgAlpha??bgDef(d))*100)}" style="width:90px;accent-color:#0B5FFF"><span data-bgav style="min-width:34px">${Math.round((d.bgAlpha??bgDef(d))*100)}%</span></label>`}`:'')}
+  const ph=layHidden('plan');const pg=pageShown()&&PAGE_LAY?`${PAGE_LAY.pk} · 1:${PAGE_LAY.N}`:'';$('#floatl').innerHTML=sc+`<button class="tag ${pageShown()?'dk':''}" data-a="pagetoggle">${ic('sheet')} דף${pg?' · '+pg:''}</button><button class="tag ${S.drawing.hideLabels?'':'dk'}" data-a="labtoggle" title="הצגה והסתרה של התוויות">${ic(S.drawing.hideLabels?'eyeoff':'eye')} תוויות</button>`+(p?`<button class="tag ${ph?'':'dk'}" data-a="plantoggle">${ic(ph?'eyeoff':'eye')} ${S.env==='phone'?'מקור':'תוכנית מקור'}</button>${ph?'':`<label class="tag" title="שקיפות התוכנית" style="gap:6px"><input type="range" dir="ltr" data-bga min="0" max="100" step="5" value="${Math.round((d.bgAlpha??bgDef(d))*100)}" style="width:${S.env==='phone'?64:90}px;accent-color:#0B5FFF"><span data-bgav style="min-width:34px${S.env==='phone'?';display:none':''}">${Math.round((d.bgAlpha??bgDef(d))*100)}%</span></label>`}`:'')}
 
 /* ---------- tools & bars ---------- */
 function renderTools(){const T=Object.fromEntries(TOOLS.map(t=>[t[0],t]));T.erase=['erase','מחק','E'];const tb=k=>{const t=T[k];return `<button class="tool ${S.tool===k?'on':''}" data-tool="${k}" title="${t[1]}${t[2]&&S.env==='desktop'?' ('+t[2]+')':''} – ${TOOL_HINT[k]||''}">${ic(k)}<span>${t[1]}</span></button>`};
@@ -2819,6 +2823,9 @@ function _render(bgOnly){
 /* the submission page drawn behind the work: what you see is what you send */
 let PAGE_C=null;_onChanged.unshift(()=>{PAGE_C=null});   // first, so the redraw that follows uses the new page
 function renderPage(){const el=$('#wpage');if(!el)return;const d=S.drawing;if(!d.objects.some(o=>o.t==='pipe'||o.t==='item'||o.t==='line'||o.t==='sym')){if(el.innerHTML)el.innerHTML='';SV.classList.remove('paged');return}const SHOW=pageShown(d);
+  /* without the page view, pipe labels are drawn on the drawing itself: always readable, tied to their pipe, and draggable anywhere.
+     The printed layout (with its own label places) appears only when "דף" is on */
+  if(!SHOW){if(el.innerHTML)el.innerHTML='';el.dataset.k='';PAGE_C=null;SV.classList.remove('paged');return}
   if(PAGE_C&&el.dataset.k===PAGE_C)return;
   try{const r=sheetSVG(d,S.project,{page:0,frameOnly:true,labelsOnly:true,noFrame:!SHOW});if(SHEET_LAB_NEW){SHEET_LAB_NEW=false;scheduleSave()}const lay=r.lay;if(!lay){el.innerHTML='';return}const s=1000/lay.N;const bb=lay.bb;const cx=(bb.x0+bb.x1)/2,cy=(bb.y0+bb.y1)/2,acx=(lay.area.x0+lay.area.x1)/2,acy=(lay.area.y0+lay.area.y1)/2;
     const wx=cx-acx/s,wy=cy-acy/s,ww=lay.pw/s,wh=lay.ph/s;const inner=r.svg.replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'');
@@ -2846,10 +2853,13 @@ function renderOverlay(){
     let best=-1,bl=0;for(let i=1;i<o.pts.length;i++){const l=D(o.pts[i-1],o.pts[i]);if(l>bl){bl=l;best=i}}if(best<0)continue;
     const a=toScr(o.pts[best-1]),b=toScr(o.pts[best]);const sl=Math.hypot(b[0]-a[0],b[1]-a[1]);const fs=clamp(v.k*.32,8.5,12)*(S.env==='desktop'?1:1.1);const lw=lab.length*fs*.6+12;
     let ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;const nx=-(b[1]-a[1])/sl,ny=(b[0]-a[0])/sl;
-    let ok=false,cx,cy,lead='';const vert=Math.abs(ang)>45;if(sl>=lw*.75)for(const side of [1,-1,1.9,-1.9]){for(const tt of [.5,.3,.7]){cx=a[0]+(b[0]-a[0])*tt+nx*(fs*.9+4)*side;cy=a[1]+(b[1]-a[1])*tt+ny*(fs*.9+4)*side;if(fits(cx,cy,vert?fs+6:lw,vert?lw:fs+6)){ok=true;break}}if(ok)break}
-    if(!ok){const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;for(const rr of [26,40,56,74])for(let k2=0;k2<12&&!ok;k2++){const an=k2/12*2*Math.PI;cx=mx+Math.cos(an)*(rr+lw/2*Math.abs(Math.cos(an)));cy=my+Math.sin(an)*rr;if(fits(cx,cy,lw,fs+6))ok=true}if(!ok){cx=mx;cy=my-30}ang=0;const col0=t?t.color:'#64748B';lead=`<line x1="${mx}" y1="${my}" x2="${cx+(cx>mx?-lw/2:lw/2)}" y2="${cy}" stroke="${col0}" stroke-width="1"/><circle cx="${mx}" cy="${my}" r="2.5" fill="${col0}"/>`}
+    let ok=false,cx,cy,lead='';const vert=Math.abs(ang)>45;const mv=(d.labels||{})['c:'+o.id];
+    if(mv&&mv.wx!=null){const wa=o.pts[best-1],wb=o.pts[best];const am=[(wa[0]+wb[0])/2,(wa[1]+wb[1])/2];const ap=toScr(am);const q=toScr([am[0]+mv.wx,am[1]+mv.wy]);cx=q[0];cy=q[1];ang=0;ok=true;
+      const far=Math.abs(cx-ap[0])>lw/2+4||Math.abs(cy-ap[1])>fs+4;const col0=t?t.color:'#64748B';if(far)lead=`<line x1="${ap[0]}" y1="${ap[1]}" x2="${clamp(ap[0],cx-lw/2,cx+lw/2)}" y2="${clamp(ap[1],cy-fs*.85,cy+fs*.85)}" stroke="${col0}" stroke-width="1"/><circle cx="${ap[0]}" cy="${ap[1]}" r="2.5" fill="${col0}"/>`}
+    if(!ok&&sl>=lw*.75)for(const side of [1,-1,1.9,-1.9]){for(const tt of [.5,.3,.7]){cx=a[0]+(b[0]-a[0])*tt+nx*(fs*.9+4)*side;cy=a[1]+(b[1]-a[1])*tt+ny*(fs*.9+4)*side;if(fits(cx,cy,vert?fs+6:lw,vert?lw:fs+6)){ok=true;break}}if(ok)break}
+    if(!ok&&!lead){const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;for(const rr of [26,40,56,74])for(let k2=0;k2<12&&!ok;k2++){const an=k2/12*2*Math.PI;cx=mx+Math.cos(an)*(rr+lw/2*Math.abs(Math.cos(an)));cy=my+Math.sin(an)*rr;if(fits(cx,cy,lw,fs+6))ok=true}if(!ok){cx=mx;cy=my-30}ang=0;const col0=t?t.color:'#64748B';lead=`<line x1="${mx}" y1="${my}" x2="${cx+(cx>mx?-lw/2:lw/2)}" y2="${cy}" stroke="${col0}" stroke-width="1"/><circle cx="${mx}" cy="${my}" r="2.5" fill="${col0}"/>`}
     const col=t?t.color:'#64748B';const warn=false;
-    h+=lead+`<g transform="rotate(${ang} ${cx} ${cy})" data-id="${o.id}"><rect x="${cx-lw/2}" y="${cy-fs*.85}" width="${lw}" height="${fs*1.7}" rx="5" fill="#fff" stroke="${warn?'#FF6A13':col}" stroke-width="${warn?1.6:1}" ${warn?'stroke-dasharray="4 2"':''}/><text x="${cx}" y="${cy+fs*.36}" font-size="${fs}" font-weight="600" text-anchor="middle" fill="${col}" direction="ltr" font-family="IBM Plex Mono">${esc(lab)}</text></g>`}
+    h+=lead+`<g transform="rotate(${ang} ${cx} ${cy})" data-id="${o.id}" data-clab="${o.id}" style="cursor:move"><rect x="${cx-lw/2}" y="${cy-fs*.85}" width="${lw}" height="${fs*1.7}" rx="5" fill="#fff" stroke="${warn?'#FF6A13':col}" stroke-width="${warn?1.6:1}" ${warn?'stroke-dasharray="4 2"':''}/><text x="${cx}" y="${cy+fs*.36}" font-size="${fs}" font-weight="600" text-anchor="middle" fill="${col}" direction="ltr" font-family="IBM Plex Mono">${esc(lab)}</text></g>`}
   // items
   for(const o of d.objects){if(o.t!=='item'||!objShown(o))continue;const it=itemT(o.itemId);const p=toScr([o.x,o.y]);const r=clamp(.16*v.k,3.2,8*m);const sel=S.sel.has(o.id);
     if(sel)h+=`<circle cx="${p[0]}" cy="${p[1]}" r="${r+9}" fill="#FF6A13" fill-opacity=".22"/>`;
@@ -2922,6 +2932,13 @@ let lpT=null;
 /* drag a printed label on the page (select tool) – its place is saved for the PDF too */
 function labDown(e,p){const lb=e.target.closest&&e.target.closest('#wpage [data-lab]');if(!lb||S.tool!=='select'||!PAGE_LAY)return false;const key=lb.dataset.lab;const d=S.drawing;d.labels=d.labels||{};const o=d.labels[key]||{};pushUndo();
   dragging={k:'lab',key,el:lb,start:p,o:{dx:o.dx||0,dy:o.dy||0},mm:PAGE_LAY.N/1000*S.view.k,moved:false};return true}
+/* drag a pipe's label anywhere on the drawing (select tool); it stays tied to its pipe with a thin line */
+function clabDown(e,p){const lb=e.target.closest&&e.target.closest('[data-clab]');if(!lb||S.tool!=='select'||PAGE_LAY&&$('#wpage')&&$('#wpage').innerHTML)return false;const id=lb.dataset.clab;const o=byId(id);if(!o||!objEditable(o))return false;
+  const d=S.drawing;d.labels=d.labels||{};const key='c:'+id;let best=-1,bl=0;for(let i=1;i<o.pts.length;i++){const l=D(o.pts[i-1],o.pts[i]);if(l>bl){bl=l;best=i}}if(best<0)return false;
+  const wa=o.pts[best-1],wb=o.pts[best];const am=[(wa[0]+wb[0])/2,(wa[1]+wb[1])/2];const cur=d.labels[key];
+  /* first drag: start from where the label is drawn now */
+  let ox=cur&&cur.wx!=null?cur.wx:null,oy=cur&&cur.wy!=null?cur.wy:null;if(ox==null){const r=lb.getBoundingClientRect(),R=STG.getBoundingClientRect();const w=toW(r.left+r.width/2-R.left,r.top+r.height/2-R.top);ox=w[0]-am[0];oy=w[1]-am[1]}
+  pushUndo();dragging={k:'clab',id,key,start:p,o:{wx:ox,wy:oy},moved:false};return true}
 function onDown(e){CARDMIN=false;if(S.tpOpen){S.tpOpen=false;renderPbar()}
   const p=ptOf(e);if(e.isPrimary&&PTR.size){PTR.clear();if(gesture&&gesture.k==='pinch')gesture=null}PTR.set(e.pointerId,{p,t:e.pointerType});try{SV.setPointerCapture(e.pointerId)}catch(_){}
   if(e.pointerType==='pen')lastPen=Date.now();
@@ -2930,7 +2947,7 @@ function onDown(e){CARDMIN=false;if(S.tpOpen){S.tpOpen=false;renderPbar()}
   clearTimeout(lpT);if(e.pointerType!=='mouse'){const h0=hitObj(...p);if(h0&&(h0.id||h0.room!=null)){lpT=setTimeout(()=>{const q=PTR.get(e.pointerId);if(!q||D(q.p,p)>8||PTR.size>1)return;tmp=null;dragging=null;gesture=null;
     if(h0.id){S.sel=new Set([h0.id]);cardFor=h0.id}else{S.sel.clear();cardFor='room:'+h0.room}if(navigator.vibrate)navigator.vibrate(15);renderStage();renderCard()},550)}}
   if(PTR.size===2&&[...PTR.values()].every(q=>q.t==='touch')){tmp=null;dragging=null;startPinch();return}
-  if(labDown(e,p))return;
+  if(labDown(e,p))return;if(clabDown(e,p))return;
   if(S.pickLayers&&e.button===0&&isDrawPtr(e)){layerPickAt(toW(...p));return}
   const pan=e.button===1||e.button===2||S.tool==='hand'||spaceDown||(e.pointerType==='touch'&&S.env==='pen')||(e.pointerType==='touch'&&S.tool==='select'&&!hitObj(...p));
   if(pan){gesture={k:'pan',p,v:{...S.view},moved:false,btn:e.button};return}
@@ -2964,6 +2981,7 @@ function onMove(e){{const q=PTR.get(e.pointerId);if(q){const np=ptOf(e);if(D(np,
   if(gesture&&gesture.k==='pan'){const dx=p[0]-gesture.p[0],dy=p[1]-gesture.p[1];if(Math.abs(dx)+Math.abs(dy)>3)gesture.moved=true;S.view.x=gesture.v.x-dx/S.view.k;S.view.y=gesture.v.y-dy/S.view.k;renderStage();return}
   const w=toW(...p);
   if(dragging){
+    if(dragging.k==='clab'){const dg=dragging;if(Math.hypot(p[0]-dg.start[0],p[1]-dg.start[1])>4)dg.moved=true;if(!dg.moved)return;const L=S.drawing.labels[dg.key]=S.drawing.labels[dg.key]||{};L.wx=dg.o.wx+(p[0]-dg.start[0])/S.view.k;L.wy=dg.o.wy+(p[1]-dg.start[1])/S.view.k;renderStage();return}
     if(dragging.k==='lab'){const dg=dragging;const dx=(p[0]-dg.start[0])/dg.mm,dy=(p[1]-dg.start[1])/dg.mm;if(Math.hypot(p[0]-dg.start[0],p[1]-dg.start[1])>3)dg.moved=true;const L=S.drawing.labels[dg.key]=S.drawing.labels[dg.key]||{};L.dx=dg.o.dx+dx;L.dy=dg.o.dy+dy;dg.el.setAttribute('transform',`translate(${L.dx} ${L.dy})`);return}
     if(dragging.k==='vertex'){const o=byId(dragging.id);if(!o)return;if(Math.hypot(p[0]-dragging.start[0],p[1]-dragging.start[1])<4&&!dragging.moved)return;dragging.moved=true;let np=w;const sn=nearestPipePoint(w,14,o.id);if(sn){np=sn.p;snapMark=sn.p}else{snapMark=null;
         const pts=o.pts||[o.a,o.b];const nb=pts[dragging.i-1]||pts[dragging.i+1];if(nb&&!e.altKey){const dx=np[0]-nb[0],dy=np[1]-nb[1];if(Math.abs(dx)<Math.abs(dy)*.08)np=[nb[0],np[1]];else if(Math.abs(dy)<Math.abs(dx)*.08)np=[np[0],nb[1]]}}
@@ -2998,6 +3016,7 @@ async function onUp(e){clearTimeout(lpT);
     if(g.k==='pan'&&!g.moved&&S.tool==='select'&&typeof RT_MAN!=='undefined'&&RT_MAN&&g.btn===0){rasterManualClick(toW(...p));return}
     if(g.k==='pan'&&!g.moved&&S.tool==='select'){S.sel.clear();cardFor=null;RTR=null;const ch=CADV.c&&g.btn===0&&cadHit(toW(...p),14);if(ch){CADFOR={...ch,w:toW(...p)};cadCard();renderStage();return}CADFOR=null;if(g.btn===0&&plHasPicture()){rasterPick(toW(...p)).then(ok=>{if(!ok){renderCard();renderStage()}});return}renderCard();renderStage()}if(g.k==='pan'){saveView();if(g.btn===2&&g.moved)rPanAt=Date.now()}return}
   const w=toW(...p);if(geoUp())return;
+  if(dragging&&dragging.k==='clab'){const dg=dragging;dragging=null;if(!dg.moved){S.undo.pop();S.sel=new Set([dg.id]);cardFor=dg.id;renderStage();renderCard()}else changed();return}
   if(dragging&&dragging.k==='lab'){const dg=dragging;dragging=null;if(!dg.moved)S.undo.pop();else{PAGE_C=null;changed()}return}
   if(dragging){const dg=dragging;dragging=null;snapMark=null;if(dg.k==='vertex'&&!dg.moved&&dg.item){S.undo.pop();S.sel=new Set([dg.item]);cardFor=dg.item;renderStage();renderCard();return}if(dg.k==='vertex'||dg.moved){changed()}renderStage();renderCard();return}
   if(!tmp){
@@ -6236,8 +6255,11 @@ function gapBlocked(ax,ay,bx,by){const c=CADV.c,P=c.segs,{cs,GW,cnt,idx}=CADV;co
   const ux=(bx-ax)/gl,uy=(by-ay)/gl,pad=Math.max(gl*.15,.15/kM);
   /* our own fixtures / manholes */
   for(const o of objs()){if(o.t!=='item'||o.x==null)continue;const x=o.x/kM-ax,y=o.y/kM-ay;const al=x*ux+y*uy;if(al>-pad&&al<gl+pad&&Math.abs(x*uy-y*ux)<pad*2)return true}
-  const minLen=Math.max(gl*.25,.15/kM);const L=c.lix;
-  const hit=k=>{if(CADV.del[k])return false;const x1=P[k*4],y1=P[k*4+1],x2=P[k*4+2],y2=P[k*4+3];if(Math.hypot(x2-x1,y2-y1)<minLen)return false;
+  /* a written label sits in the gap (CDA, Ø110, any Latin word or number): it is the pipe's own label – carry on */
+  const TX=(c.texts||[]);for(const tt of TX){if(tt.x==null)continue;const s0=String(tt.s||'');if(!/[A-Za-z0-9Ø"'.\/-]/.test(s0))continue;const x=tt.x-ax,y=tt.y-ay;const al=x*ux+y*uy,lat=Math.abs(x*uy-y*ux);const hh=Math.max(tt.h||0,gl*.2);if(al>-hh&&al<gl+hh&&lat<Math.max(hh*1.5,gl*.35))return false}
+  /* a symbol stands in it if a line of real length crosses the gap: the edge of a manhole box, a fitting. Long through-lines (grid, walls) and the short strokes of letters don't count */
+  const minLen=Math.max(gl*.5,.15/kM),maxLen=Math.max(gl*3,1.2/kM);const L=c.lix;
+  const hit=k=>{if(CADV.del[k])return false;const x1=P[k*4],y1=P[k*4+1],x2=P[k*4+2],y2=P[k*4+3];const sl=Math.hypot(x2-x1,y2-y1);if(sl<minLen||sl>maxLen)return false;
     const d=(x2-x1)*uy-(y2-y1)*ux;if(Math.abs(d)<1e-12)return false;const t=((ax-x1)*uy-(ay-y1)*ux)/d,s2=((x1-ax)*(y2-y1)-(y1-ay)*(x2-x1))/(-d);
     return t>=0&&t<=1&&s2>-1e-9&&s2<gl+1e-9};
   const x0=Math.min(ax,bx),x1=Math.max(ax,bx),y0=Math.min(ay,by),y1=Math.max(ay,by);
