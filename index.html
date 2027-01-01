@@ -1281,7 +1281,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='01.01.2027-r17';
+const BUILD='01.01.2027-r18';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -2885,12 +2885,13 @@ function renderOverlay(){
   for(const o of d.objects)if(o.t==='item'){const q=toScr([o.x,o.y]);placed.push({x0:q[0]-10,y0:q[1]-10,x1:q[0]+10,y1:q[1]+10})}
   // pipe labels (when the page is shown, labels come from the page itself – exactly as they will print, and they don't move with zoom)
   const PAGED=PAGE_LAY&&$('#wpage')&&$('#wpage').innerHTML;
-  for(const o of d.objects){if(PAGED||d.hideLabels)break;if(o.t!=='pipe'||!objShown(o))continue;
+  const CH=(PAGED||d.hideLabels)?null:labelRuns(d);
+  for(const o of d.objects){if(PAGED||d.hideLabels)break;if(o.t!=='pipe'||!objShown(o))continue;if(CH.rep(o)!==o)continue;   /* pieces of one straight run: one label, on the longest piece, with the total */
     let best=-1,bl=0;for(let i=1;i<o.pts.length;i++){const l=D(o.pts[i-1],o.pts[i]);if(l>bl){bl=l;best=i}}if(best<0)continue;
     const a=toScr(o.pts[best-1]),b=toScr(o.pts[best]);const sl=Math.hypot(b[0]-a[0],b[1]-a[1]);const selO=S.sel.has(o.id);
     if(!selO&&(Math.max(a[0],b[0])<-80||Math.min(a[0],b[0])>W+80||Math.max(a[1],b[1])<-80||Math.min(a[1],b[1])>H+80))continue;   /* off screen */
     if(!selO&&sl<14&&!((d.labels||{})['c:'+o.id]))continue;   /* too small to label at this zoom */
-    const ed=objEditable(o);const t=pipeT(o.typeId);if(pipeLen(o)<0.05&&!selO)continue;const lab=pipeLabel(t,pipeLen(o));const fs=clamp(v.k*.32,8.5,12)*(S.env==='desktop'?1:1.1)*(o.lfs||1);const lw=lab.length*fs*.6+12;
+    const ed=objEditable(o);const t=pipeT(o.typeId);const runL=CH.len(o);if(runL<0.05&&!selO)continue;const lab=pipeLabel(t,runL);const fs=clamp(v.k*.32,8.5,12)*(S.env==='desktop'?1:1.1)*(o.lfs||1);const lw=lab.length*fs*.6+12;
     let ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;const nx=-(b[1]-a[1])/sl,ny=(b[0]-a[0])/sl;
     let ok=false,cx,cy,lead='';const vert=Math.abs(ang)>45;const mv=(d.labels||{})['c:'+o.id];
     if(mv&&mv.wx!=null){const wa=o.pts[best-1],wb=o.pts[best];const am=[(wa[0]+wb[0])/2,(wa[1]+wb[1])/2];const q=toScr([am[0]+mv.wx,am[1]+mv.wy]);cx=q[0];cy=q[1];ang=0;ok=true;
@@ -4297,17 +4298,21 @@ function legendSVG(leg,x0,x1,y,maxH,fs0,ink){if(!leg.length)return {svg:'',h:0};
 
 /* one label per run of the same pipe type: pipes of one type that meet (at a joint, a cleanout, a riser, a trap…) are one run with one total length;
    only a manhole ends a run */
+let RUNS_C=null;_onChanged.unshift(()=>{RUNS_C=null});
+function labelRuns(d){const n=d.objects.length;if(RUNS_C&&RUNS_C.d===d&&RUNS_C.n===n&&performance.now()-RUNS_C.at<(RUNS_C.ms>15?3000:250))return RUNS_C.r;const t0=performance.now();const r=pipeChains(d.objects,lib());RUNS_C={d,n,r,at:performance.now(),ms:performance.now()-t0};return r}
 function pipeChains(OBJ,L){const pipes=OBJ.filter(o=>o.t==='pipe'&&o.pts&&o.pts.length>1);const par=new Map(pipes.map(p=>[p,p]));const find=p=>{while(par.get(p)!==p){par.set(p,par.get(par.get(p)));p=par.get(p)}return p};
   const mh=OBJ.filter(o=>o.t==='item').map(o=>{const it=L.items.find(i=>i.id===o.itemId);if(!it||it.riser||!itemShape(it))return null;const s=itemSizeM(it)||[1,1];return {x:o.x,y:o.y,r:Math.max(.5,Math.max(...s)/2+.25)}}).filter(Boolean);
   const atMh=E=>mh.some(m=>Math.hypot(E[0]-m.x,E[1]-m.y)<m.r);const tol=.3;
-  const near=(E,q)=>{for(let i=1;i<q.pts.length;i++){const pr=projSeg(E,q.pts[i-1],q.pts[i]);if(Math.hypot(E[0]-pr[0],E[1]-pr[1])<tol)return true}return false};
+  /* joined only where the line goes on straight (a turn of more than ~20° starts another run, with its own label and length) */
+  const COS=Math.cos(20*Math.PI/180);const endDir=(o,k)=>{const P=o.pts,n=P.length;const a=k?P[n-2]:P[1],b=k?P[n-1]:P[0];const l=D(a,b)||1;return [(b[0]-a[0])/l,(b[1]-a[1])/l]};
+  const near=(E,q,dv)=>{for(let i=1;i<q.pts.length;i++){const pr=projSeg(E,q.pts[i-1],q.pts[i]);if(Math.hypot(E[0]-pr[0],E[1]-pr[1])<tol){const a=q.pts[i-1],b=q.pts[i],l=D(a,b)||1;if(Math.abs(dv[0]*(b[0]-a[0])/l+dv[1]*(b[1]-a[1])/l)>=COS)return true}}return false};
   const bb=pipes.map(p=>bboxOf(p.pts));
   // neighbours from a grid of the boxes (was every pipe against every pipe: seconds on big drawings)
   const CS=Math.max(2,tol*4),GR=new Map(),cells=A=>{const o=[];const x0=Math.floor((A.x0-tol)/CS),x1=Math.floor((A.x1+tol)/CS),y0=Math.floor((A.y0-tol)/CS),y1=Math.floor((A.y1+tol)/CS);if((x1-x0+1)*(y1-y0+1)>2500)return ['L'];for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)o.push(x+','+y);return o};
   const CL=bb.map(cells);CL.forEach((c,i)=>{for(const k of c)(GR.get(k)||GR.set(k,[]).get(k)).push(i)});const big=GR.get('L')||[];const stamp=new Int32Array(pipes.length).fill(-1);
   for(let i=0;i<pipes.length;i++){const cand=[];const add=j=>{if(j>i&&stamp[j]!==i){stamp[j]=i;cand.push(j)}};if(CL[i][0]==='L')for(let j=i+1;j<pipes.length;j++)add(j);else{for(const k of CL[i])for(const j of GR.get(k))add(j);for(const j of big)add(j)}
    for(const j of cand){const a=pipes[i],b=pipes[j];if((a.typeId||null)!==(b.typeId||null))continue;const A=bb[i],B=bb[j];if(A.x0>B.x1+tol||B.x0>A.x1+tol||A.y0>B.y1+tol||B.y0>A.y1+tol)continue;
-    const hit=[a.pts[0],a.pts[a.pts.length-1]].some(E=>!atMh(E)&&near(E,b))||[b.pts[0],b.pts[b.pts.length-1]].some(E=>!atMh(E)&&near(E,a));if(hit)par.set(find(a),find(b))}}
+    const hit=[0,1].some(k=>{const E=k?a.pts[a.pts.length-1]:a.pts[0];return !atMh(E)&&near(E,b,endDir(a,k))})||[0,1].some(k=>{const E=k?b.pts[b.pts.length-1]:b.pts[0];return !atMh(E)&&near(E,a,endDir(b,k))});if(hit)par.set(find(a),find(b))}}
   const G=new Map();for(const p of pipes){const r=find(p);if(!G.has(r))G.set(r,[]);G.get(r).push(p)}
   const info=new Map();for(const g of G.values()){const tot=g.reduce((s,p)=>s+pipeLen(p),0);const rep=g.slice().sort((a,b)=>pipeLen(b)-pipeLen(a))[0];const sl=[...new Set(g.map(p=>p.slope||''))];const v={rep,len:tot,slope:sl.length===1?sl[0]:''};for(const p of g)info.set(p,v)}
   return {rep:o=>(info.get(o)||{rep:o}).rep,len:o=>(info.get(o)||{len:pipeLen(o)}).len,slope:o=>(info.get(o)||{slope:o.slope}).slope}}
@@ -6354,10 +6359,15 @@ function cadNearPt(w,tolW){const c=CADV.c;if(!c)return null;const kM=planK(S.dra
   const a=Math.floor(p[0]/cs),b=Math.floor(p[1]/cs);for(let y=b-1;y<=b+1;y++)for(let x=a-1;x<=a+1;x++){if(x<0||y<0||x>=GW||y>=CADV.GH)continue;const cc=x+y*GW;for(let t=cnt[cc];t<cnt[cc+1];t++){const j=idx[t];if(CADV.del[j]||cadHidden(c.lix[j]))continue;
     for(const e of [[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]]){const d=Math.hypot(e[0]-p[0],e[1]-p[1]);if(d<bd){bd=d;best=e}}}}for(const j of CADV.long||[]){if(CADV.del[j]||cadHidden(c.lix[j]))continue;for(const e of [[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]]){const d=Math.hypot(e[0]-p[0],e[1]-p[1]);if(d<bd){bd=d;best=e}}}return best?[best[0]*kM,best[1]*kM]:null}
 /* the whole drawn object a line belongs to: lines of the same layer joined end to end */
+const CADTURN=Math.cos(20*Math.PI/180);
 function cadChain0(j0,out0){const c=CADV.c,P=c.segs,L=c.lix[j0];const out=out0||new Set([j0]);out.add(j0);const q=[j0];const eps=1e-3*Math.max(1,CADV.cs);const {cs,GW,cnt,idx}=CADV;
   while(q.length&&out.size<4000){const j=q.pop();for(const e of [[P[j*4],P[j*4+1]],[P[j*4+2],P[j*4+3]]]){const a=Math.floor(e[0]/cs),b=Math.floor(e[1]/cs);if(a<0||b<0||a>=GW||b>=CADV.GH)continue;const cc=a+b*GW;
-    for(let t=cnt[cc];t<cnt[cc+1];t++){const k=idx[t];if(out.has(k)||c.lix[k]!==L||CADV.del[k])continue;if(Math.hypot(P[k*4]-e[0],P[k*4+1]-e[1])<eps||Math.hypot(P[k*4+2]-e[0],P[k*4+3]-e[1])<eps){out.add(k);q.push(k)}}
-      for(const k of CADV.long||[]){if(out.has(k)||c.lix[k]!==L||CADV.del[k])continue;if(Math.hypot(P[k*4]-e[0],P[k*4+1]-e[1])<eps||Math.hypot(P[k*4+2]-e[0],P[k*4+3]-e[1])<eps){out.add(k);q.push(k)}}}}
+    const ok=k=>{if(out.has(k)||c.lix[k]!==L||CADV.del[k])return false;const f=Math.hypot(P[k*4]-e[0],P[k*4+1]-e[1])<eps?0:Math.hypot(P[k*4+2]-e[0],P[k*4+3]-e[1])<eps?2:-1;if(f<0)return false;
+        /* goes on straight (a turn of more than ~20° is another pipe: chosen on its own) */
+        const kx=P[k*4+(2-f)]-e[0],ky=P[k*4+(2-f)+1]-e[1],kl=Math.hypot(kx,ky);if(jl<1e-9||kl<1e-9)return true;return (jx*kx+jy*ky)/(jl*kl)>=CADTURN};
+    const ej=(e[0]===P[j*4]&&e[1]===P[j*4+1])?0:2;const jx=e[0]-P[j*4+(2-ej)],jy=e[1]-P[j*4+(2-ej)+1],jl=Math.hypot(jx,jy);
+    for(let t=cnt[cc];t<cnt[cc+1];t++){const k=idx[t];if(ok(k)){out.add(k);q.push(k)}}
+      for(const k of CADV.long||[]){if(ok(k)){out.add(k);q.push(k)}}}}
   return [...out]}
 /* background lines → our own editable lines (one polyline per chain) */
 function cadToLines(ids){if(!ids||!ids.length)return [];const c=CADV.c,P=c.segs,kM=planK(S.drawing.plan);const L=c.lix[ids[0]];const st=cadLayOf(L);if(!ids.length)return [];const col=st.col||String((c.pal||[])[c.cix?c.cix[ids[0]]:0]||'#1F2937').replace('fill:','');
