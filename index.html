@@ -407,7 +407,9 @@ html[data-env=phone] #vw .hide-ph{display:none!important}
 
 /* viewer: free sizes and any colour */
 .vsl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted2);min-width:200px;flex:1}
-.vsl input[type=range]{flex:1;accent-color:var(--navy);min-width:90px}.vsl b{font-family:'IBM Plex Mono';font-size:13px;color:var(--ink);min-width:34px;text-align:left}
+.vsl input[type=range]{flex:1;accent-color:var(--navy);min-width:90px}
+html[data-env=phone] input[type=range],html[data-env=touch] input[type=range],html[data-env=pen] input[type=range]{min-height:44px}   /* finger-size grip; the track looks the same */
+html[data-env=phone] #shSide{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);padding-bottom:32px}   /* more below: the bottom fades */.vsl b{font-family:'IBM Plex Mono';font-size:13px;color:var(--ink);min-width:34px;text-align:left}
 .vsw{flex-wrap:wrap;gap:6px!important}.vsw .sw{width:26px;height:26px}
 .swc{position:relative;overflow:hidden;display:inline-block}.swc input{position:absolute;inset:-6px;width:150%;height:150%;opacity:0;cursor:pointer}
 .vcard2{max-width:min(560px,calc(100vw - 20px))}
@@ -1283,7 +1285,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    All drawing coordinates are REAL METERS. Never pixels.
    ========================================================= */
 const VERSION='5.0';
-const BUILD='01.01.2027-r20';
+const BUILD='01.01.2027-r21';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -2772,13 +2774,13 @@ function fitTools(){const t=$('#tools');if(!t||S.env==='phone')return;const all=
 function toolSheet(){const T=Object.fromEntries(TOOLS.map(t=>[t[0],t]));T.erase=['erase','מחק','E'];
   const m=modal(`<div class="mh"><div><h2>כלים</h2></div></div><div class="mb"><input class="f tsearch" id="tsQ" placeholder="חיפוש כלי… (למשל: שטח, ענן, קיר)">${TOOL_GROUPS.map(([g,ks])=>`<div class="lbl" data-tg>${g}</div><div class="tsheet">${ks.map(k=>`<button class="tsi ${S.tool===k?'on':''}" data-st="${k}">${ic(k)}<b>${T[k][1]}</b><span>${TOOL_HINT[k]||''}</span></button>`).join('')}</div>`).join('')}
     <div class="lbl">עוד</div><div class="tsheet"><button class="tsi" data-sa="automenu">${ic('brain')}<b>אוטומטי</b><span>שרטוט אוטומטי מהתוכנית</span></button><button class="tsi" data-sa="planmenu">${ic('file')}<b>תוכנית</b><span>החלפה, קנה מידה, ספרייה וסעיפים</span></button></div></div>
-    <div class="mf"><button class="btn" data-x>סגירה</button></div>`,'sheet');
+    <div class="mf"><button class="btn" data-themesw aria-label="מצב תצוגה">${ic(PREF.theme==='dark'?'sun':'moon')} ${PREF.theme==='dark'?'מצב בהיר':'מצב כהה'}</button><button class="btn" data-x>סגירה</button></div>`,'sheet');
   /* one search over tools, drawing modes and library items – stays easy with any number of tools */
   const mb=$('.mb',m);const res=document.createElement('div');res.className='tsheet';res.style.marginBottom='8px';$('#tsQ',m).after(res);
   $('#tsQ',m).oninput=ev=>{const q=ev.target.value.trim();m.querySelectorAll('.tsi[data-st],.tsi[data-sa]').forEach(b=>b.style.display=!q||heMatch(b.textContent,q)?'':'none');m.querySelectorAll('[data-tg]').forEach(l=>{const g=l.nextElementSibling;l.style.display=!q||[...g.children].some(c=>c.style.display!=='none')?'':'none'});
     if(!q){res.innerHTML='';return}const hits=[...GEO_MODES.filter(([k,n])=>heMatch(n,q)).map(([k,n])=>`<button class="tsi" data-sg="${k}">${ic('line')}<b>${esc(n)}</b><span>בכלי קו, קיר וצורה</span></button>`),...Object.entries(SYMS).filter(([k,s])=>s.c!=='mine-del'&&heMatch(s.n,q)).slice(0,12).map(([k,s])=>`<button class="tsi" data-ss="${k}">${symIconSVG(k)}<b>${esc(s.n)}</b><span>מהספרייה</span></button>`)];res.innerHTML=hits.join('')};
   setTimeout(()=>{const i=$('#tsQ',m);if(i&&S.env==='desktop')i.focus()},60);void mb;
-  m.onclick=e=>{const g=e.target.closest('[data-sg]');if(g){closeModal(m);setTool('line');S.geoMode=g.dataset.sg;S.tpOpen=false;renderPbar();hint(geoHint());return}const ss=e.target.closest('[data-ss]');if(ss){closeModal(m);setTool('sym');S.symId=ss.dataset.ss;S.symCat=SYMS[S.symId].c;S.tpOpen=false;renderPbar();return}
+  m.onclick=e=>{if(e.target.closest('[data-themesw]')){PREF.theme=PREF.theme==='dark'?'light':'dark';savePref();document.documentElement.dataset.theme=PREF.theme;closeModal(m);try{renderStage();renderSide()}catch(er){}return}const g=e.target.closest('[data-sg]');if(g){closeModal(m);setTool('line');S.geoMode=g.dataset.sg;S.tpOpen=false;renderPbar();hint(geoHint());return}const ss=e.target.closest('[data-ss]');if(ss){closeModal(m);setTool('sym');S.symId=ss.dataset.ss;S.symCat=SYMS[S.symId].c;S.tpOpen=false;renderPbar();return}
     const b=e.target.closest('[data-st]');if(b){closeModal(m);setTool(b.dataset.st);return}const s=e.target.closest('[data-sa]');if(s){closeModal(m);const el=document.createElement('button');el.dataset.a=s.dataset.sa;setTimeout(()=>{if(s.dataset.sa==='automenu')autoChoice();else planMenu($('#tools'))},50)}}}
 function setTool(t){/* picking a drawing tool closes the open card so it doesn't hide the plan */if(t!==S.tool&&!['select','hand','boxsel'].includes(t)&&STG){S.sel.clear();cardFor=null;CADSEL=null;const h=$('#cardHost');if(h)h.innerHTML=''}
   if(TP_TOOLS.includes(t))S.tpOpen=t!==S.tool?true:!S.tpOpen;else S.tpOpen=false;
@@ -4036,7 +4038,7 @@ async function renderSheet(){const d=S.drawing;const urls={};for(const o of d.ob
   $('#shInfo').textContent=`${lay.pk} · 1:${lay.N} · ${lay.pages} ${lay.pages>1?'גיליונות':'גיליון'}${lay.fit?'':' · לא נכנס – בחר דף גדול יותר'}`;
   const big=lay.N>Math.max(250,(d.plan&&d.plan.N)||0)*1.6;
   const over=lay.pages>1&&(quantities(d).length>0);const warn=!lay.fit?`<div class="chk w" style="margin:0"><b>השרטוט לא נכנס בדף ${lay.pk} בקנה מידה קריא</b><button data-paper="${lay.pk==='A3'?'A2':lay.pk==='A2'?'A1':'A0'}">● להגדיל דף</button><button data-orient="${lay.orient==='portrait'?'landscape':'portrait'}">● להפוך כיוון</button></div>`:over?`<div class="chk" style="margin:0"><b>חלק מכתב הכמויות ממשיך בגיליון 2</b><button data-paper="${lay.pk==='A4'?'A3':lay.pk==='A3'?'A2':'A1'}">● להגדיל דף כדי שהכול ייכנס בגיליון אחד</button></div>`:'';
-  $('#shSide').innerHTML=warn+`<div style="font-size:13px;color:var(--muted2);line-height:1.5">מבנה הדף קבוע: מחיקה או הוספה בשרטוט לא מזיזות אותו. הוא גדל רק אם השרטוט כבר לא נכנס.</div><div class="lbl">גודל דף</div><div class="row" style="flex-wrap:wrap;gap:6px">${['auto','A4','A3','A2','A1','A0'].map(p=>`<button class="chip ${lay.pk===p?'on':''}" data-paper="${p}">${p==='auto'?'התאמה מחדש':p}</button>`).join('')}</div>
+  $('#shSide').innerHTML=warn+`<div style="font-size:13px;color:var(--muted2);line-height:1.5">מבנה הדף קבוע: מחיקה או הוספה בשרטוט לא מזיזות אותו. הוא גדל רק אם השרטוט כבר לא נכנס.</div><div class="lbl">גודל דף</div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${['A4','A3','A2','A1','A0'].map(p=>`<button class="chip ${lay.pk===p?'on':''}" data-paper="${p}" style="justify-content:center">${p}</button>`).join('')}</div><button class="chip ${lay.pk==='auto'?'on':''}" data-paper="auto" style="margin-top:6px;width:100%;justify-content:center">התאמה מחדש</button>
     <div class="lbl">כיוון</div><div class="row" style="gap:6px">${[['landscape','לרוחב'],['portrait','לאורך']].map(([k,n])=>`<button class="chip ${lay.orient===k?'on':''}" data-orient="${k}">${n}</button>`).join('')}</div>
     <div class="lbl">קנה מידה בהדפסה</div><select class="f" id="shN"><option value="">התאמה מחדש</option>${SHEET_SCALES.map(n=>`<option value="${n}" ${lay.N===n?'selected':''}>1:${n}</option>`).join('')}</select>
     ${big?`<div class="chk w" style="margin:0">השרטוט גדול לדף הזה, והטקסט יהיה קטן יחסית. מומלץ דף גדול יותר.</div>`:''}
@@ -5355,6 +5357,9 @@ window.addEventListener('blur',()=>{VW.ptr.clear();VW.pinch=null;VW.gest=null;vL
 function modal(html,cls=''){busy(false);try{if(typeof PTR!=='undefined')PTR.clear();if(typeof VW!=='undefined'){VW.ptr.clear();VW.pinch=null;VW.gest=null}}catch(e){}const bg=document.createElement('div');bg.className='mbg';bg.innerHTML=`<div class="modal ${cls}" role="dialog">${html}</div>`;document.body.appendChild(bg);
   bg.addEventListener('pointerdown',e=>{if(e.target===bg)bg._out=true});bg.addEventListener('click',e=>{if(e.target===bg&&bg._out&&!bg.dataset.lock)closeModal(bg)});
   setTimeout(()=>{const f=bg.querySelector('input:not([type=checkbox]):not([type=file]),select');if(f&&!IS_MOB)f.focus()},60);return bg}
+/* every window: its "close" button always closes it (after the window's own handler had its say), and Escape closes the top one */
+document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('.mbg [data-x]');if(!x)return;const m=x.closest('.mbg');setTimeout(()=>{if(m&&m.parentNode)closeModal(m)},0)});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const ms=[...document.querySelectorAll('.mbg')];const m=ms[ms.length-1];if(!m||m.dataset.lock)return;e.preventDefault();e.stopPropagation();const x=m.querySelector('[data-x]');if(x)x.click();else closeModal(m)},true);
 function closeModal(m){if(m&&m.parentNode){m.remove();setTimeout(()=>m.dispatchEvent(new Event('closed')),0)}}
 let toastT=null;function toast(s,ms=3200){busy(false);let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t)}t.textContent=s;clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),ms)}
 function promptModal(title,val='',o={}){return new Promise(res=>{const m=modal(`<div class="mh"><h2>${esc(title)}</h2></div><div class="mb"><input class="f" id="pv" value="${esc(val)}" placeholder="${esc(o.ph||'')}" ${o.num?'inputmode="decimal"':''}></div><div class="mf"><button class="btn pri" data-ok>אישור</button><button class="btn" data-x>ביטול</button></div>`);
@@ -5433,7 +5438,7 @@ async function renderHome(){busy(false);
   {const pv=ds.slice().sort((a,b)=>b.created-a.created)[0];window.HOME_CTX={pid:P&&P.id,prevPlan:!!(pv&&pv.plan)}}
   const cur=ds.find(d=>d.status!=='sent')||ds[0];const ck=cur?cur.objects.filter(o=>o.ok===false).length:0;
   $('#home').innerHTML=`
-  <div class="top"><button class="logo" data-h="settings"><span class="mk">${LOGO_MK}</span><span class="tx"><b>FALILO</b><span>DRAWING</span></span></button>
+  <div class="top"><button class="logo" data-h="logo" aria-label="FALILO – לקוחות והגדרות"><span class="mk">${LOGO_MK}</span><span class="tx"><b>FALILO</b><span>DRAWING</span></span></button>
     <div class="sep"></div><span id="acct"></span><button class="savechip hide-ph" data-h="savedlg"></button>
     <button class="btn icon" data-h="theme" aria-label="מצב תצוגה">${ic(PREF.theme==='dark'?'sun':'moon')}</button><button class="btn icon" data-h="settings" aria-label="הגדרות">${ic('gear')}</button></div>
   <div class="syssw" role="group" aria-label="מצב עבודה"><button class="${PREF.sys==='view'?'':'on'}" aria-pressed="${PREF.sys==='view'?'false':'true'}" data-h="sysdraw">${ic('pen')}<span>שרטוט וסקיצות</span></button><button class="${PREF.sys==='view'?'on':''}" aria-pressed="${PREF.sys==='view'?'true':'false'}" data-h="sysview">${ic('search')}<span>קריאה ומדידה</span></button></div>
@@ -5474,6 +5479,7 @@ document.addEventListener('click',async e=>{if($('#home').classList.contains('hi
   switch(ds.h){
     case 'sysdraw':PREF.sys='draw';savePref();renderHome();break;
     case 'sysview':PREF.sys='view';savePref();renderHome();break;
+    case 'logo':{if(S.env==='phone'&&PREF.sys!=='view'){const x=document.createElement('button');x.dataset.h='clients';x.hidden=true;$('#home').appendChild(x);x.click();x.remove()}else{const x=document.createElement('button');x.dataset.h='settings';x.hidden=true;$('#home').appendChild(x);x.click();x.remove()}break}   /* phone: the client list (hidden side bar there); elsewhere settings */
     case 'clients':{const ps=(await DB.all('projects')).sort((a,b)=>b.updated-a.updated);const m=modal(`<div class="mh"><div><h2>לקוחות</h2></div></div><div class="mb"><div class="opts">${ps.map(p=>`<button class="opt ${p.id===homeProject?'on':''}" data-p="${p.id}"><b>${esc(p.name)}</b></button>`).join('')}<button class="opt" data-p="new"><b>${ic('plus')} לקוח חדש</b></button></div></div><div class="mf"><button class="btn" data-x>סגירה</button></div>`);
       m.onclick=async ev=>{if(ev.target.closest('[data-x]'))closeModal(m);const b=ev.target.closest('[data-p]');if(!b)return;closeModal(m);if(b.dataset.p==='new'){const p=await projectModal(null);if(p)homeProject=p.id}else homeProject=b.dataset.p;renderHome()};break}
     case 'newproject':{const p=await projectModal(null);if(p){homeProject=p.id;renderHome()}break}
